@@ -82,7 +82,9 @@ export + delete as a P1 chore before any public launch.
 - Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
   portions, so those results offer Grams only. OFF barcode products get "Serving (x g)".
-- OFF text results are crowd-sourced: some have no energy value (shown as 0 kcal) or implausible ones.
+- OFF text results are crowd-sourced. Ones with no energy value are hidden from Packaged search (owner,
+  2026-11-21; the function over-fetches to keep ~25 results), but barcode lookups still return them. Implausible
+  values (e.g. a 5 kcal "Nutella") still show.
 - RN-web renders `accessibilityRole="button"` as a real `<button>`: never nest one inside another (the meal
   card is a role-less, `accessible={false}` Pressable around the labelled + button).
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;

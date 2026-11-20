@@ -128,12 +128,18 @@ function offProduct(p: any): Item | null {
 async function searchOff(q: string, limit: number): Promise<Item[]> {
   const url = new URL('https://search.openfoodfacts.org/search');
   url.searchParams.set('q', q);
-  url.searchParams.set('page_size', String(limit));
+  // Over-fetch: products without an energy value are dropped below.
+  url.searchParams.set('page_size', String(Math.min(limit * 2, 50)));
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
   if (!res.ok) return [];
   const j = await res.json();
   const hits: any[] = j.hits ?? j.products ?? [];
-  return hits.map(offProduct).filter((x): x is Item => !!x && !!x.externalId);
+  // Hide crowd-sourced entries with no energy value (owner, 2026-11-21); a real 0 kcal product still shows.
+  // Barcode lookups keep them: the user is holding that exact product.
+  return hits
+    .map(offProduct)
+    .filter((x): x is Item => !!x && !!x.externalId && x.per100g.kcal != null)
+    .slice(0, limit);
 }
 
 // One upsert statement can't touch the same row twice, so drop repeated items before caching.
