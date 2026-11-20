@@ -46,9 +46,12 @@ Chatbot · AI voice assistant ("Jarvis") · Android build · iOS build.
 
 **Design** is owned on the Azi Checklist and **not decided yet**: colors (red and grey?), fonts, misc. elements;
 an interactive buffed chibi biker mascot; interface arrangement (element positions, amount and size of text);
-exercise illustrations/animations. The current blue theme (`#208AEF`), app icon and splash are Expo
-template placeholders. Build UI on the tokens in `src/lib/theme.ts` so the palette can be swapped later, and
-don't introduce a visual direction of your own.
+exercise illustrations/animations. **Owner, 2026-11-20:** where a color has to be picked, use **red and gray**
+(not Lifesum's green); `theme.ts` now has a red primary, neutral grays and red/gray macro tokens
+(`carbs`/`protein`/`fat`). The app icon and splash (blue `#208AEF`) are still Expo template placeholders. Build UI
+on the tokens in `src/lib/theme.ts` so the palette can be swapped later, and don't introduce a visual direction
+of your own. Lifesum screenshots are the owner's reference for food-logging layout; the board's "Nutritional
+information" panel was explicitly left out for now.
 
 **Decided (owner, 2026-11-18):** sign-in is **Google + Apple only**, with no email/password or magic link,
 even though the board's Architecture frame says "Auth (email)" and Open decisions still lists it.
@@ -59,7 +62,7 @@ export/delete (health data); paid food-DB fallback if OFF coverage gaps show; wh
 Board recommendations (stickies): metric default and i18n keys from day 1 so BG/RU drop in later; treat GDPR
 export + delete as a P1 chore before any public launch.
 
-## Implementation status (2026-11-18)
+## Implementation status (2026-11-21)
 | Area | State |
 |---|---|
 | Google sign-in | ✅ iPhone (Expo Go, S256 PKCE), ✅ web. Android dev build exists, never run on a device |
@@ -67,23 +70,29 @@ export + delete as a P1 chore before any public launch.
 | Resend registration emails | ❌ not started |
 | Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ❌ protein override |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
-| Scan → diary entry | ✅ iPhone (Expo Go). Client calls OFF directly; ❌ `off-lookup` edge fn / `foods` cache, ❌ search food |
-| Diary by meal | ⚠️ `meal_type` auto-set from time of day; no per-meal sections or picker |
+| Food search + scan | ⚠️ built, **not yet run on iPhone or with a signed-in user**: `/add-food` (USDA text search, "Packaged foods" → OFF text, FOOD = favorites + recents), scanner → `food-search { barcode }`, both open `/food/[id]` (portion picker + Grams, quantity, meal, macro rings, Track, heart). Old client-side OFF lookup removed |
+| Diary by meal | ⚠️ built, not yet run on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries listed per meal, + opens add-food for that meal |
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom); save → local notifications not verified on any device; `fasting_logs` unused |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
 | GDPR export/delete | ❌ not started |
 
 **Known issues**
-- Today: "Scan or add food" only scans; long-press deletes an entry with no confirmation.
-- Screen loads ignore Supabase `error`s (empty state instead of an error).
+- Diary entries can only be deleted (long-press, with a confirm), not edited.
+- Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them.
+- OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
+  portions, so those results offer Grams only (default 100 g). OFF barcode products get "Serving (x g)".
+- USDA runs on `DEMO_KEY` until `USDA_FDC_API_KEY` is set as a function secret (low rate limit).
+- Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
+  restart it with `--clear`.
 - `app.json` has `userInterfaceStyle: automatic` but the theme is light-only; dark mode is untested.
 - The Apple button shows on iOS and fails in Expo Go.
 
 ## Stack
 - Expo SDK 58, React Native 0.88, expo-router (file-based routing under `src/app`), TypeScript (strict), React Compiler on.
 - Backend: Supabase (Postgres + RLS, Auth, Edge Functions). Project ref `kwwmliqibpgyolehatmw`, org "Andler Test", region eu-central-1.
-- Food data: Open Food Facts (free public API) for barcode lookups.
+- Food data: USDA FoodData Central (generic foods) + Open Food Facts (packaged foods, barcodes), both via the
+  `food-search` edge function. UI extras: `react-native-svg` (rings), `@expo/vector-icons` (Ionicons); both in Expo Go.
 - Builds: EAS project `@andler97/andlerfit` (`eas.json` profiles: development / preview / production).
 - Repo: github.com/Andler97/andler-fit (`main`). Path alias: `@/*` -> `src/*`.
 
@@ -148,9 +157,15 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - Fast Refresh after editing provider/client modules can log a bogus `useAuth must be used within an AuthProvider` on web; reload before treating it as a bug.
 
 ## Database
-- Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`). Apply in order.
+- Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
+  `0004_foods_upsert_key`). Apply in order.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
-- `foods`: public read of Open Food Facts cache rows; clients may only write their own `custom` foods. OFF cache writes go through a service-role Edge Function (`off-lookup`, not built yet), never the client. The app doesn't use `foods` yet (entries snapshot macros, `food_id` is null).
+- `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
+  through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
+  now also carry `food_id`, `servings` and `serving_label`.
+- An upsert's `onConflict` columns need a **non-partial** unique index: Postgres can't pick a partial index as the
+  arbiter unless the statement repeats its predicate, which PostgREST doesn't (`42P10`). That's why 0004 replaced
+  `foods_source_external_uniq`.
 - `food_log_entries.logged_on` is the **local** date (`todayLocalISO`); `weight_logs.logged_on` defaults to the UTC date, so always set it from the client (`saveGoal` does).
 - Goals keep history: saving retires the active row and inserts a new one (one active per user via a unique partial index), restoring the old row if the insert fails. `src/lib/goals.ts` owns this; onboarding and edit both go through it. A weigh-in is logged only when the weight changed.
 - Macro math lives in `src/lib/nutrition.ts` (Mifflin-St Jeor BMR × activity; lose/gain at 0.5 kg/week, recomp at maintenance; kcal floor 1500 male / 1200 otherwise; protein 1.8 / 2.2 / 2.0 g/kg for lose / gain / recomp).
@@ -170,12 +185,16 @@ fasting_settings, fasting_logs, and stubs: exercises (training, P2), push_tokens
 
 ## Project layout
 ```
-src/app/            expo-router routes: (auth), (onboarding), (tabs), scan.tsx, edit-goal.tsx, _layout.tsx (redirect gate)
+src/app/            expo-router routes: (auth), (onboarding), (tabs), add-food.tsx, food/[id].tsx, scan.tsx,
+                    edit-goal.tsx, _layout.tsx (redirect gate; registers the modals)
 src/providers/      auth.tsx (session + social sign-in)
-src/lib/            supabase, webcrypto, nutrition, goals, openfoodfacts, notifications, dates, theme
-src/components/     kit.tsx (Screen/Button/Card/Pill), goal-form.tsx (onboarding + edit goal)
+src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions/macros/track/favorites),
+                    diary (meals, ranges, day load), errors, notifications, dates, theme
+src/components/     kit.tsx (Screen/Button/Card/Pill/IconButton/Ring/ProgressBar/SelectSheet/confirmAsync),
+                    goal-form.tsx (onboarding + edit goal)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
+supabase/functions  food-search (Deno; excluded from the app tsconfig)
 docs/SETUP.md       run / OAuth / builds
 ```
 

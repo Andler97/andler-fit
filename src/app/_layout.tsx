@@ -36,7 +36,9 @@ function InitialLayout() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="add-food" options={{ presentation: 'modal' }} />
       <Stack.Screen name="scan" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="food/[id]" options={{ presentation: 'modal' }} />
       <Stack.Screen name="edit-goal" options={{ presentation: 'modal' }} />
     </Stack>
   );

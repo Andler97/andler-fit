@@ -39,12 +39,50 @@ export interface FoodLogEntry {
   food_id: string | null;
   food_name: string;
   quantity_g: number;
+  /** How many of `serving_label` were logged; null when logged in grams. */
   servings: number | null;
+  /** Portion the user picked, e.g. "Large (50 g)", or "Grams". */
+  serving_label: string | null;
   kcal: number;
   protein_g: number;
   carbs_g: number;
   fat_g: number;
   logged_at: string;
+}
+
+export type FoodSource = 'off' | 'custom' | 'usda';
+
+export interface Portion {
+  label: string;
+  grams: number;
+}
+
+/** `foods` row: Open Food Facts / USDA cache (written by the food-search edge function) and custom foods. */
+export interface FoodRow {
+  id: string;
+  source: FoodSource;
+  barcode: string | null;
+  external_id: string | null;
+  name: string;
+  brand: string | null;
+  serving_size_g: number | null;
+  energy_kcal_100g: number | null;
+  protein_100g: number | null;
+  carbs_100g: number | null;
+  fat_100g: number | null;
+  sugars_100g: number | null;
+  fiber_100g: number | null;
+  saturated_fat_100g: number | null;
+  salt_100g: number | null;
+  image_url: string | null;
+  portions: Portion[];
+  is_public: boolean;
+}
+
+export interface FoodFavorite {
+  user_id: string;
+  food_id: string;
+  created_at: string;
 }
 
 export interface FastingSettings {

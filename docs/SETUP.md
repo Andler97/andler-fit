@@ -21,7 +21,7 @@ The phone must reach this PC on the same Wi-Fi. On Windows, allow Node.js throug
 
 ## Supabase
 - Project: `kwwmliqibpgyolehatmw` (org "Andler Test", eu-central-1).
-- Schema is applied. Migrations live in `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`).
+- Schema is applied. Migrations live in `supabase/migrations/` (`0001_init_mvp` … `0004_foods_upsert_key`).
   Re-apply elsewhere with the Supabase CLI: `supabase db push`.
 - Security advisors: clean.
 
