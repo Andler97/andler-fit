@@ -74,7 +74,10 @@ async function searchUsda(q: string, limit: number): Promise<Item[]> {
     for (const m of (f.foodMeasures ?? f.foodPortions ?? [])) {
       const grams = num(m.gramWeight);
       const label = m.disseminationText ?? m.modifier ?? m.portionDescription ?? m.measureUnitName;
-      if (grams && grams > 0 && label) portions.push({ label: String(label), grams });
+      // FNDDS adds a "Quantity not specified" default measure; it isn't a portion anyone would pick.
+      if (grams && grams > 0 && label && !/quantity not specified/i.test(String(label))) {
+        portions.push({ label: String(label), grams });
+      }
     }
     return {
       source: 'usda',
@@ -100,14 +103,16 @@ function offProduct(p: any): Item | null {
   const kcal = num(nut['energy-kcal_100g']) ??
     (num(nut['energy_100g']) != null ? Math.round((num(nut['energy_100g']) as number) / 4.184) : null);
   const ss = num(p.serving_quantity) ?? parseServingG(p.serving_size);
+  // The product API returns brands as "A, B"; search.openfoodfacts.org returns ["A", "B"].
+  const brand = Array.isArray(p.brands) ? p.brands.join(', ') : p.brands;
   return {
     source: 'off',
     externalId: String(p.code ?? ''),
     name: p.product_name || 'Unknown product',
-    brand: p.brands ?? null,
+    brand: brand || null,
     verified: false,
     per100g: {
-      kcal, protein: round1(num(nut.proteins_100g)), carbs: round1(num(nut.carbohydrates_100g)),
+      kcal: round1(kcal), protein: round1(num(nut.proteins_100g)), carbs: round1(num(nut.carbohydrates_100g)),
       fat: round1(num(nut.fat_100g)), sugars: round1(num(nut.sugars_100g)), fiber: round1(num(nut.fiber_100g)),
       satFat: round1(num(nut['saturated-fat_100g'])), salt: round1(num(nut.salt_100g)),
     },
@@ -126,6 +131,17 @@ async function searchOff(q: string, limit: number): Promise<Item[]> {
   const j = await res.json();
   const hits: any[] = j.hits ?? j.products ?? [];
   return hits.map(offProduct).filter((x): x is Item => !!x && !!x.externalId);
+}
+
+// One upsert statement can't touch the same row twice, so drop repeated items before caching.
+function dedupe(items: Item[]): Item[] {
+  const seen = new Set<string>();
+  return items.filter((i) => {
+    const k = `${i.source}:${i.externalId}`;
+    if (!i.externalId || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 async function lookupBarcode(barcode: string): Promise<Item | null> {
@@ -157,9 +173,10 @@ Deno.serve(async (req) => {
     } else if (q) {
       items = source === 'off' ? await searchOff(q, limit) : await searchUsda(q, limit);
     }
+    items = dedupe(items);
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
-    const rows = items.filter((i) => i.externalId).map((i) => ({
+    const rows = items.map((i) => ({
       source: i.source,
       external_id: i.externalId,
       barcode: i.source === 'off' ? i.externalId : null,
