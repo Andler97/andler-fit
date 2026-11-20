@@ -23,6 +23,8 @@ export interface FoodItem {
   name: string;
   brand: string | null;
   verified: boolean;
+  /** The plain version of a food ("Egg" with Small/Medium/Large), shown before other matches. */
+  generic: boolean;
   per100g: Per100g;
   servingSizeG: number | null;
   portions: Portion[];
@@ -67,6 +69,16 @@ export function searchFoods(q: string, packaged: boolean): Promise<FoodItem[]> {
   return invokeFoodSearch(packaged ? { q, source: 'off' } : { q });
 }
 
+/**
+ * As-you-type search over foods already in our database (generic foods first), via the search_foods RPC.
+ * No outside API is called, so it's safe per keystroke; USDA / OFF run only on submit (searchFoods).
+ */
+export async function searchLocalFoods(q: string, packaged: boolean, limit = 20): Promise<FoodItem[]> {
+  const { data, error } = await supabase.rpc('search_foods', { q, packaged, lim: limit });
+  if (error) throw error;
+  return ((data ?? []) as FoodRow[]).map((r) => remember(foodFromRow(r)));
+}
+
 /** Open Food Facts product for a barcode, or null when OFF doesn't know it. */
 export async function lookupBarcode(barcode: string): Promise<FoodItem | null> {
   const items = await invokeFoodSearch({ barcode });
@@ -83,6 +95,7 @@ export function foodFromRow(r: FoodRow): FoodItem {
     name: r.name,
     brand: r.brand,
     verified: r.source === 'usda',
+    generic: !!r.is_generic,
     per100g: {
       kcal: n(r.energy_kcal_100g),
       protein: n(r.protein_100g),
@@ -134,11 +147,13 @@ export function portionOptions(item: FoodItem): PortionOption[] {
 }
 
 /**
- * First named portion × 1. A food with no named portions starts at Grams with quantity 0 (owner, 2026-11-21):
- * the field is left empty so the user types their amount without deleting a prefilled one.
+ * One Medium if the food has sizes, else its first named portion × 1. A food with no named portions starts at
+ * Grams with quantity 0 (owner, 2026-11-21): the field is left empty so the user types their amount without
+ * deleting a prefilled one.
  */
 export function defaultPortion(item: FoodItem): { option: PortionOption; quantity: number } {
-  const first = portionOptions(item)[0];
+  const options = portionOptions(item);
+  const first = options.find((o) => o.grams != null && /^medium\b/i.test(o.label)) ?? options[0];
   return first.grams != null ? { option: first, quantity: 1 } : { option: GRAMS, quantity: 0 };
 }
 

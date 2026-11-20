@@ -70,7 +70,7 @@ export + delete as a P1 chore before any public launch.
 | Resend registration emails | ❌ not started |
 | Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ❌ protein override |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
-| Food search + scan | ✅ web, signed in (2026-11-21): USDA "egg" search, Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
+| Food search + scan | ✅ web, signed in (2026-11-21): live search while typing, Search → USDA with a generic food first ("Egg": Small…Jumbo, Medium default), Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
 | Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); long-press an entry to delete |
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom); save → local notifications not verified on any device; `fasting_logs` unused |
@@ -85,6 +85,8 @@ export + delete as a P1 chore before any public launch.
 - OFF text results are crowd-sourced. Ones with no energy value are hidden from Packaged search (owner,
   2026-11-21; the function over-fetches to keep ~25 results), but barcode lookups still return them. Implausible
   values (e.g. a 5 kcal "Nutella") still show.
+- Three USDA Foundation rows cached before 0005 ("Eggs, Grade A, Large, egg white / whole / yolk") still show in
+  live search; new searches don't add Foundation foods. "egg whole" is in a diary entry and a favorite.
 - RN-web renders `accessibilityRole="button"` as a real `<button>`: never nest one inside another (the meal
   card is a role-less, `accessible={false}` Pressable around the labelled + button).
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
@@ -162,7 +164,7 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 
 ## Database
 - Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
-  `0004_foods_upsert_key`). Apply in order.
+  `0004_foods_upsert_key`, `0005_generic_foods_search`). Apply in order.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
 - `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
   through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
@@ -212,16 +214,33 @@ Conventional commits (`feat:`, `fix:`, `chore:`, `docs:`). Keep messages specifi
 ## Food search (hybrid: USDA + Open Food Facts)
 Edge function `supabase/functions/food-search/index.ts` (deployed, JWT-required). Call it with
 `supabase.functions.invoke('food-search', { body })`:
-- `{ q: 'egg' }` -> USDA FoodData Central (clean generic/whole foods). **Default text search.**
+- `{ q: 'egg' }` -> USDA FoodData Central, SR Legacy + FNDDS (Foundation is left out: lab-sample names like
+  "Eggs, Grade A, Large, egg white" and no portions). **Default text search.** The first item may be the
+  **generic** food (below).
 - `{ q: 'nutella', source: 'off' }` -> Open Food Facts text search (packaged-foods toggle).
 - `{ barcode: '3017620422003' }` -> Open Food Facts product (scanner path).
 
 Returns `{ items: Item[] }` where each item is normalized:
-`{ source, externalId, foodId, name, brand, verified, per100g:{kcal,protein,carbs,fat,sugars,fiber,satFat,salt}, servingSizeG, portions:[{label,grams}], imageUrl }`.
+`{ source, externalId, foodId, name, brand, verified, generic, per100g:{kcal,protein,carbs,fat,sugars,fiber,satFat,salt}, servingSizeG, portions:[{label,grams}], imageUrl }`.
 `foodId` is a stable `foods` row (the function upserts USDA/OFF results via service role) — use it for logging and favorites.
 
+**Generic foods (owner, 2026-11-21: "Egg" with Small/Medium/Large, not a list of egg variants).** USDA text
+search picks the plain version of the query automatically (no curated list, by the owner's choice): the
+description's first segment must be only query words, every query word must appear, it needs a `raw…`/`whole…`
+segment (or a one-segment name), and processed forms (dried, juice, oil, …) are skipped unless asked for. It's
+named after the query ("Egg", "Chicken breast"), gets USDA's full portion list from `/food/{id}` (sizes ordered
+Small → Jumbo), and is saved with `foods.is_generic = true`; from then on that row keeps its name and portions
+and is found by name without extra USDA calls. Quality varies by food (e.g. "rice" finds no plain rice,
+"chicken breast" has one portion). USDA's gateway sometimes answers valid requests with an nginx 400, so search
+is a POST with a JSON body and 400/5xx are retried once.
+
 Client rules:
-- **Submit-only + debounced** search (OFF text is ~10 req/min; don't query per keystroke). Search on keyboard submit.
+- **Live search (owner, 2026-11-21):** while typing (2+ letters, 250 ms pause) the app calls the `search_foods`
+  RPC over our own `foods` table (generic rows first; trigram index). Never call USDA/OFF per keystroke: OFF text
+  is ~10 req/min and USDA ~1,000/hour on one key shared by all users. USDA/OFF run on keyboard **Search**
+  (debounced, same query not re-sent within 5 s); results merge as generic first, then Search results, then
+  live-only matches.
+- Default portion: Medium when the food has sizes, else its first named portion.
 - Compute logged macros client-side: `per100g * grams / 100`. Store the chosen portion label in `food_log_entries.serving_label`.
 - USDA key: the `USDA_FDC_API_KEY` edge-function secret (set 2026-11-21) is required; there's no DEMO_KEY fallback,
   and USDA errors (missing key, 403, 429) come back as a search error rather than empty results.
@@ -229,7 +248,10 @@ Client rules:
   switches to it) the amount field starts empty with a "0" placeholder, so the user types without deleting digits.
   Search rows for such foods show kcal per 100 g, and their + opens the detail screen instead of quick-adding.
 
-## Data model additions (0003)
-- `foods.portions` jsonb (named portions), unique `(source, external_id)` for upserts.
+## Data model additions (0003–0005)
+- `foods.portions` jsonb (named portions), unique `(source, external_id)` for upserts (0004 made it non-partial).
 - `food_favorites(user_id, food_id)` with RLS.
 - `food_log_entries.serving_label`.
+- 0005: `foods.is_generic`; `search_foods(q, packaged, lim)` RPC (security invoker, RLS applies); clients may
+  only insert/update **private** custom foods (`not is_public and not is_generic`), since search shows every
+  public row to every user; `foods` policies use `(select auth.uid())`.

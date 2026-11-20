@@ -24,18 +24,41 @@ import {
   loadMyFoods,
   macrosFor,
   searchFoods,
+  searchLocalFoods,
   trackFood,
   type FoodItem,
   type MyFood,
 } from '@/lib/food';
 import { colors, radius, space } from '@/lib/theme';
 
-// Open Food Facts text search allows ~10 requests/min: search only on submit, coalesce quick repeats,
-// and skip re-submitting the same query.
+// Typing searches our own database (foods found before, generic ones first) after a short pause: no outside
+// API, so no rate limit (owner, 2026-11-21). USDA / Open Food Facts run only when Search is pressed: OFF allows
+// ~10 searches/min and USDA ~1,000/hour on one key for all users, so quick repeats are coalesced and the same
+// query isn't re-submitted.
+const LIVE_DEBOUNCE_MS = 250;
 const DEBOUNCE_MS = 350;
 const REPEAT_WINDOW_MS = 5000;
 
 type Row = { item: FoodItem; favorite: boolean };
+type Remote = { key: string; q: string; items: FoodItem[] };
+
+const searchKey = (q: string, packaged: boolean) => `${packaged ? 'off' : 'usda'}:${q.trim().toLowerCase()}`;
+
+/** Generic foods first (from either list), then the Search results in their order, then live-only matches. */
+function mergeResults(local: FoodItem[], remote: FoodItem[]): FoodItem[] {
+  const seen = new Set<string>();
+  const out: FoodItem[] = [];
+  const push = (i: FoodItem) => {
+    const k = foodKey(i);
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push(i);
+  };
+  [...remote, ...local].filter((i) => i.generic).forEach(push);
+  remote.forEach(push);
+  local.forEach(push);
+  return out;
+}
 
 export default function AddFood() {
   const params = useLocalSearchParams<{ meal?: string }>();
@@ -46,8 +69,8 @@ export default function AddFood() {
 
   const [query, setQuery] = useState('');
   const [packaged, setPackaged] = useState(false);
-  const [results, setResults] = useState<FoodItem[] | null>(null);
-  const [searchedFor, setSearchedFor] = useState('');
+  const [local, setLocal] = useState<FoodItem[] | null>(null);
+  const [remote, setRemote] = useState<Remote | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<MyFood[]>([]);
@@ -63,6 +86,25 @@ export default function AddFood() {
     },
     [],
   );
+
+  // Live results while typing (our database only).
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setLocal(null);
+      return;
+    }
+    let active = true;
+    const t = setTimeout(() => {
+      searchLocalFoods(q, packaged)
+        .then((items) => active && setLocal(items))
+        .catch(() => active && setLocal(null)); // Search (USDA / OFF) still works without it
+    }, LIVE_DEBOUNCE_MS);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [query, packaged]);
 
   // Favorites + recents. Reloaded on focus so a heart toggled on the detail screen shows up here.
   useFocusEffect(
@@ -81,7 +123,7 @@ export default function AddFood() {
   const search = (text: string, pk: boolean) => {
     const q = text.trim();
     if (q.length < 2) return;
-    const key = `${pk ? 'off' : 'usda'}:${q.toLowerCase()}`;
+    const key = searchKey(q, pk);
     const now = Date.now();
     if (lastSearch.current?.key === key && now - lastSearch.current.at < REPEAT_WINDOW_MS) return;
     lastSearch.current = { key, at: now };
@@ -93,8 +135,7 @@ export default function AddFood() {
       try {
         const items = await searchFoods(q, pk);
         if (id !== requestId.current) return;
-        setResults(items);
-        setSearchedFor(q);
+        setRemote({ key, q, items });
       } catch (e) {
         if (id !== requestId.current) return;
         lastSearch.current = null; // allow a retry of the same query
@@ -107,8 +148,8 @@ export default function AddFood() {
 
   const clear = () => {
     setQuery('');
-    setResults(null);
-    setSearchedFor('');
+    setLocal(null);
+    setRemote(null);
     setError(null);
   };
 
@@ -138,12 +179,24 @@ export default function AddFood() {
     .filter((f) => !filter || f.name.toLowerCase().includes(filter) || f.brand?.toLowerCase().includes(filter))
     .map((f) => ({ item: f, favorite: f.favorite }));
   const favIds = new Set(mine.filter((f) => f.favorite).map((f) => f.foodId));
-  const resultRows: Row[] = (results ?? []).map((item) => ({ item, favorite: favIds.has(item.foodId) }));
+  // Search results only count while the text and the Packaged toggle still match what was searched.
+  const remoteNow = remote && remote.key === searchKey(query, packaged) ? remote : null;
+  const results = mergeResults(filter.length >= 2 ? (local ?? []) : [], remoteNow?.items ?? []);
+  const resultRows: Row[] = results.map((item) => ({ item, favorite: favIds.has(item.foodId) }));
 
   const sections = [
     ...(myRows.length ? [{ title: 'Food', data: myRows }] : []),
-    ...(results ? [{ title: 'Results', data: resultRows }] : []),
+    ...(resultRows.length ? [{ title: 'Results', data: resultRows }] : []),
   ];
+
+  let footer: string | null = null;
+  if (!searching && filter.length >= 2) {
+    if (remoteNow && !results.length) {
+      footer = `No results for “${remoteNow.q}”.${packaged ? '' : ' Try turning on Packaged foods.'}`;
+    } else if (!remoteNow) {
+      footer = results.length ? 'Press Search for more results.' : 'Press Search to look it up.';
+    }
+  }
 
   return (
     <Screen>
@@ -217,16 +270,10 @@ export default function AddFood() {
         ListHeaderComponent={
           searching ? <ActivityIndicator color={colors.primary} style={{ marginTop: space.md }} /> : undefined
         }
-        ListFooterComponent={
-          results && results.length === 0 && !searching ? (
-            <Text style={st.empty}>
-              No results for “{searchedFor}”.{packaged ? '' : ' Try turning on Packaged foods.'}
-            </Text>
-          ) : undefined
-        }
+        ListFooterComponent={footer ? <Text style={st.empty}>{footer}</Text> : undefined}
         ListEmptyComponent={
-          !searching && !results ? (
-            <Text style={st.empty}>Search for a food and press Search, or scan a barcode.</Text>
+          !searching && filter.length < 2 ? (
+            <Text style={st.empty}>Type a food to search, or scan a barcode.</Text>
           ) : undefined
         }
       />

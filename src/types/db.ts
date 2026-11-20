@@ -77,6 +77,8 @@ export interface FoodRow {
   image_url: string | null;
   portions: Portion[];
   is_public: boolean;
+  /** The plain version of a food ("Egg" with sizes), picked by food-search; listed first in search. */
+  is_generic: boolean;
 }
 
 export interface FoodFavorite {
