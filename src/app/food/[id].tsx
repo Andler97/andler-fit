@@ -38,7 +38,8 @@ export default function FoodDetail() {
   const [item, setItem] = useState<FoodItem | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [option, setOption] = useState<PortionOption>(GRAMS);
-  const [qty, setQty] = useState('100');
+  // Empty means 0: the Grams field starts blank (placeholder "0") so the user types their own amount.
+  const [qty, setQty] = useState('');
   const [meal, setMeal] = useState<MealType>(isMealType(params.meal) ? params.meal : mealForNow());
   const [favorite, setFavoriteState] = useState(false);
   const [sheet, setSheet] = useState<'portion' | 'meal' | null>(null);
@@ -56,7 +57,7 @@ export default function FoodDetail() {
         const d = defaultPortion(f);
         setItem(f);
         setOption(d.option);
-        setQty(fmtNum(d.quantity));
+        setQty(d.quantity > 0 ? fmtNum(d.quantity) : '');
       })
       .catch((e: unknown) => active && setLoadError(errorMessage(e, 'Could not load this food.')));
     return () => {
@@ -101,8 +102,8 @@ export default function FoodDetail() {
   const pickPortion = (key: string) => {
     const next = options.find((o) => o.key === key);
     if (!next || next.key === option.key) return;
-    // Switching to Grams keeps the amount; switching to a named portion starts at one of it.
-    setQty(next.grams == null ? fmtNum(grams || 100) : '1');
+    // Grams always starts at 0 (empty) for the user to type; a named portion starts at one of it.
+    setQty(next.grams == null ? '' : '1');
     setOption(next);
   };
 
@@ -167,6 +168,9 @@ export default function FoodDetail() {
             value={qty}
             onChangeText={setQty}
             keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={colors.muted}
+            autoFocus={option.grams == null}
             selectTextOnFocus
             style={[st.field, st.qty]}
             accessibilityLabel="Quantity"

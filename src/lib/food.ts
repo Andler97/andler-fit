@@ -133,10 +133,13 @@ export function portionOptions(item: FoodItem): PortionOption[] {
   return [...named, GRAMS];
 }
 
-/** First named portion × 1, or 100 g when the food has none. */
+/**
+ * First named portion × 1. A food with no named portions starts at Grams with quantity 0 (owner, 2026-11-21):
+ * the field is left empty so the user types their amount without deleting a prefilled one.
+ */
 export function defaultPortion(item: FoodItem): { option: PortionOption; quantity: number } {
   const first = portionOptions(item)[0];
-  return first.grams != null ? { option: first, quantity: 1 } : { option: GRAMS, quantity: 100 };
+  return first.grams != null ? { option: first, quantity: 1 } : { option: GRAMS, quantity: 0 };
 }
 
 export function gramsFor(option: PortionOption, quantity: number): number {

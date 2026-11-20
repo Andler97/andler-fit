@@ -120,6 +120,10 @@ export default function AddFood() {
     const key = foodKey(item);
     if (added[key]) return; // one quick add per item; open the detail screen to log more
     const { option, quantity } = defaultPortion(item);
+    if (quantity <= 0) {
+      open(item); // grams-only food: there's no default amount to add, so ask for one
+      return;
+    }
     try {
       setAdded((a) => ({ ...a, [key]: true }));
       await trackFood(uid, item, meal, option, quantity);
@@ -244,7 +248,8 @@ function FoodRowView({
   onAdd: () => void;
 }) {
   const { option, quantity } = defaultPortion(item);
-  const kcal = macrosFor(item, gramsFor(option, quantity)).kcal;
+  // Grams-only foods have no default amount; show their energy per 100 g instead of "0 kcal".
+  const kcal = macrosFor(item, quantity > 0 ? gramsFor(option, quantity) : 100).kcal;
   return (
     <Pressable onPress={onOpen} style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>
       <View style={{ flex: 1, marginRight: space.sm }}>
@@ -258,7 +263,7 @@ function FoodRowView({
         </View>
         <Text style={st.rowSub} numberOfLines={1}>
           {item.brand ? `${item.brand} · ` : ''}
-          {amountText(option, quantity)}
+          {quantity > 0 ? amountText(option, quantity) : 'per 100 g'}
         </Text>
       </View>
       <IconButton

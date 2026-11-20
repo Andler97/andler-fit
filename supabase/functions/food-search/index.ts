@@ -8,7 +8,8 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const USDA_KEY = Deno.env.get('USDA_FDC_API_KEY') ?? 'DEMO_KEY';
+// Function secret; no DEMO_KEY fallback, so a missing key fails loudly instead of silently rate-limiting.
+const USDA_KEY = Deno.env.get('USDA_FDC_API_KEY');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const UA = 'andler-fit/0.1 (nutrition tracker)';
@@ -50,13 +51,15 @@ function parseServingG(s: unknown): number | null {
 }
 
 async function searchUsda(q: string, limit: number): Promise<Item[]> {
+  if (!USDA_KEY) throw new Error('USDA_FDC_API_KEY is not set for the food-search function.');
   const url = new URL('https://api.nal.usda.gov/fdc/v1/foods/search');
   url.searchParams.set('query', q);
   url.searchParams.set('pageSize', String(limit));
   url.searchParams.set('dataType', 'Foundation,SR Legacy,Survey (FNDDS)');
   url.searchParams.set('api_key', USDA_KEY);
   const res = await fetch(url);
-  if (!res.ok) return [];
+  // A bad key (403) or rate limit (429) must surface, not look like "no results".
+  if (!res.ok) throw new Error(`USDA search failed (HTTP ${res.status}).`);
   const j = await res.json();
   const foods: any[] = Array.isArray(j.foods) ? j.foods : [];
   return foods.map((f): Item => {

@@ -81,8 +81,7 @@ export + delete as a P1 chore before any public launch.
 - Diary entries can only be deleted (long-press, with a confirm), not edited.
 - Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
-  portions, so those results offer Grams only (default 100 g). OFF barcode products get "Serving (x g)".
-- USDA runs on `DEMO_KEY` until `USDA_FDC_API_KEY` is set as a function secret (low rate limit).
+  portions, so those results offer Grams only. OFF barcode products get "Serving (x g)".
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
   restart it with `--clear`.
 - `app.json` has `userInterfaceStyle: automatic` but the theme is light-only; dark mode is untested.
@@ -219,7 +218,11 @@ Returns `{ items: Item[] }` where each item is normalized:
 Client rules:
 - **Submit-only + debounced** search (OFF text is ~10 req/min; don't query per keystroke). Search on keyboard submit.
 - Compute logged macros client-side: `per100g * grams / 100`. Store the chosen portion label in `food_log_entries.serving_label`.
-- USDA key: set `USDA_FDC_API_KEY` as an edge-function secret (defaults to rate-limited DEMO_KEY).
+- USDA key: the `USDA_FDC_API_KEY` edge-function secret (set 2026-11-21) is required; there's no DEMO_KEY fallback,
+  and USDA errors (missing key, 403, 429) come back as a search error rather than empty results.
+- **Grams default to 0 (owner, 2026-11-21):** whenever the portion is Grams (no named portions, or the user
+  switches to it) the amount field starts empty with a "0" placeholder, so the user types without deleting digits.
+  Search rows for such foods show kcal per 100 g, and their + opens the detail screen instead of quick-adding.
 
 ## Data model additions (0003)
 - `foods.portions` jsonb (named portions), unique `(source, external_id)` for upserts.
