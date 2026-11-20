@@ -164,8 +164,16 @@ function MealCard({
 }) {
   const kcal = Math.round(sumEntries(entries).kcal);
   const range = dailyKcal ? mealRange(dailyKcal, meal) : null;
+  // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; long-press an entry
+  // to delete it. The card is only a touch target: no button role (RN-web would render a <button> around the
+  // + <button>) and not grouped for screen readers, which use the labelled + instead.
   return (
-    <Card style={st.meal}>
+    <Pressable
+      onPress={onAdd}
+      accessible={false}
+      style={({ pressed }) => [st.meal, pressed && { opacity: 0.85 }]}
+    >
+    <Card>
       <View style={st.mealHead}>
         <View style={{ flex: 1 }}>
           <Text style={st.mealTitle}>{label}</Text>
@@ -186,6 +194,7 @@ function MealCard({
           {entries.map((e) => (
             <Pressable
               key={e.id}
+              onPress={onAdd}
               onLongPress={() => onDelete(e)}
               accessibilityHint="Long-press to delete"
               style={({ pressed }) => [st.entry, pressed && { opacity: 0.6 }]}
@@ -202,6 +211,7 @@ function MealCard({
         </View>
       ) : null}
     </Card>
+    </Pressable>
   );
 }
 

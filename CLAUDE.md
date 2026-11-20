@@ -70,8 +70,8 @@ export + delete as a P1 chore before any public launch.
 | Resend registration emails | ❌ not started |
 | Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ❌ protein override |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
-| Food search + scan | ⚠️ built, **not yet run on iPhone or with a signed-in user**: `/add-food` (USDA text search, "Packaged foods" → OFF text, FOOD = favorites + recents), scanner → `food-search { barcode }`, both open `/food/[id]` (portion picker + Grams, quantity, meal, macro rings, Track, heart). Old client-side OFF lookup removed |
-| Diary by meal | ⚠️ built, not yet run on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries listed per meal, + opens add-food for that meal |
+| Food search + scan | ✅ web, signed in (2026-11-21): USDA "egg" search, Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
+| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); long-press an entry to delete |
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom); save → local notifications not verified on any device; `fasting_logs` unused |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
@@ -82,6 +82,9 @@ export + delete as a P1 chore before any public launch.
 - Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
   portions, so those results offer Grams only. OFF barcode products get "Serving (x g)".
+- OFF text results are crowd-sourced: some have no energy value (shown as 0 kcal) or implausible ones.
+- RN-web renders `accessibilityRole="button"` as a real `<button>`: never nest one inside another (the meal
+  card is a role-less, `accessible={false}` Pressable around the labelled + button).
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
   restart it with `--clear`.
 - `app.json` has `userInterfaceStyle: automatic` but the theme is light-only; dark mode is untested.

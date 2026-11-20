@@ -176,7 +176,7 @@ export default function FoodDetail() {
             accessibilityLabel="Quantity"
           />
           <Pressable
-            style={[st.field, st.select]}
+            style={[st.field, st.select, { flex: 1 }]}
             onPress={() => setSheet('portion')}
             accessibilityRole="button"
             accessibilityLabel={`Portion: ${option.label}`}
@@ -264,7 +264,8 @@ const st = StyleSheet.create({
     paddingHorizontal: 14,
   },
   qty: { width: 76, fontSize: 17, color: colors.text, textAlign: 'center' },
-  select: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // No flex here: the meal picker sits in a column, where flex: 1 squashes its height (flexBasis 0).
+  select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   selectText: { fontSize: 17, color: colors.text, flex: 1, marginRight: space.xs },
   kcalRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.lg },
   kcal: { fontSize: 22, fontWeight: '700', color: colors.text },
