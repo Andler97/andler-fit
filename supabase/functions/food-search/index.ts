@@ -1,10 +1,15 @@
 // food-search edge function
 // Hybrid food lookup for andler-fit:
-//   - text query (default)      -> USDA FoodData Central (clean generic/whole foods)
+//   - text query (default)      -> USDA FoodData Central (SR Legacy + FNDDS: generic/whole foods and dishes)
 //   - text query (source=off)   -> Open Food Facts text search (packaged foods)
 //   - barcode                   -> Open Food Facts product
 // Results are normalized to per-100g macros + named portions, cached into `foods`
 // (service role, so it bypasses RLS), and returned with a stable `foodId`.
+//
+// USDA text search also returns one "generic" food first: the plain version of the query, named after it,
+// with its sizes as portions ("egg" -> "Egg": Small / Medium / Large / Extra large / Jumbo). It's picked
+// automatically from USDA's descriptions (owner, 2026-11-21) and cached with is_generic = true, after which
+// that row keeps its clean name and portions.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -31,11 +36,14 @@ type Item = {
   name: string;
   brand: string | null;
   verified: boolean;
+  generic: boolean;
   per100g: Per100g;
   servingSizeG: number | null;
   portions: Portion[];
   imageUrl: string | null;
 };
+const makeAdmin = () => createClient(SUPABASE_URL, SERVICE_ROLE);
+type Admin = ReturnType<typeof makeAdmin>;
 
 function num(v: unknown): number | null {
   const x = typeof v === 'string' ? parseFloat(v) : (v as number);
@@ -50,55 +58,261 @@ function parseServingG(s: unknown): number | null {
   return m ? num(m[1]) : null;
 }
 
-async function searchUsda(q: string, limit: number): Promise<Item[]> {
+// ---------- USDA ----------
+
+function usdaUrl(path: string): URL {
   if (!USDA_KEY) throw new Error('USDA_FDC_API_KEY is not set for the food-search function.');
-  const url = new URL('https://api.nal.usda.gov/fdc/v1/foods/search');
-  url.searchParams.set('query', q);
-  url.searchParams.set('pageSize', String(limit));
-  url.searchParams.set('dataType', 'Foundation,SR Legacy,Survey (FNDDS)');
+  const url = new URL(`https://api.nal.usda.gov/fdc/v1/${path}`);
   url.searchParams.set('api_key', USDA_KEY);
-  const res = await fetch(url);
+  return url;
+}
+
+async function usdaGet(url: URL, init?: RequestInit): Promise<any> {
+  let res = await fetch(url, init);
+  // USDA's gateway intermittently answers 400 (nginx) or 5xx to valid requests; one retry clears it.
+  if (res.status === 400 || res.status >= 500) {
+    await res.body?.cancel();
+    await new Promise((r) => setTimeout(r, 300));
+    res = await fetch(url, init);
+  }
   // A bad key (403) or rate limit (429) must surface, not look like "no results".
-  if (!res.ok) throw new Error(`USDA search failed (HTTP ${res.status}).`);
-  const j = await res.json();
-  const foods: any[] = Array.isArray(j.foods) ? j.foods : [];
-  return foods.map((f): Item => {
-    const nut = (n: string) => {
-      const e = (f.foodNutrients ?? []).find((x: any) => String(x.nutrientNumber) === n);
-      return e ? num(e.value) : null;
-    };
-    let kcal = nut('208');
-    if (kcal == null) {
-      const kj = nut('268') ?? nut('958');
-      if (kj != null) kcal = Math.round(kj / 4.184);
+  if (!res.ok) {
+    const body = (await res.text().catch(() => ''))
+      .replace(/<[^>]*>/g, ' ')
+      .replaceAll(USDA_KEY ?? '\u0000', '***')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+    throw new Error(`USDA ${url.pathname} failed (HTTP ${res.status})${body ? `: ${body}` : ''}`);
+  }
+  return res.json();
+}
+
+/** Drop USDA's distribution-program notes, e.g. "Apples, raw, with skin (Includes foods for USDA's ...)". */
+function cleanName(s: string): string {
+  return s.replace(/\s*\((?:includes|including)[^)]*\)/gi, '').replace(/\s+/g, ' ').trim();
+}
+
+const SIZES = ['extra small', 'small', 'medium', 'large', 'extra large', 'jumbo'];
+
+/** Portion label as "1 large", without parenthetical notes; sizes ordered Small -> Jumbo, then the rest. */
+function tidyPortions(raw: Portion[]): Portion[] {
+  const seen = new Set<string>();
+  const list: Portion[] = [];
+  for (const p of raw) {
+    const label = p.label
+      .replace(/\s*\([^)]*\)/g, '')
+      .replace(/\bNLEA serving\b/i, 'serving')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!label || /not specified/i.test(label) || !(p.grams > 0) || seen.has(label.toLowerCase())) continue;
+    seen.add(label.toLowerCase());
+    list.push({ label, grams: p.grams });
+  }
+  const rank = (l: string) => {
+    const i = SIZES.indexOf(l.toLowerCase().replace(/^1\s+/, ''));
+    return i === -1 ? SIZES.length : i;
+  };
+  return list
+    .map((p, i) => ({ p, i, r: rank(p.label) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.p)
+    .slice(0, 10);
+}
+
+function usdaItem(f: any): Item {
+  const nut = (n: string) => {
+    const e = (f.foodNutrients ?? []).find((x: any) => String(x.nutrientNumber) === n);
+    return e ? num(e.value) : null;
+  };
+  let kcal = nut('208');
+  if (kcal == null) {
+    const kj = nut('268') ?? nut('958');
+    if (kj != null) kcal = Math.round(kj / 4.184);
+  }
+  const sodiumMg = nut('307');
+  const portions: Portion[] = [];
+  for (const m of (f.foodMeasures ?? [])) {
+    const grams = num(m.gramWeight);
+    const label = m.disseminationText ?? m.modifier ?? m.measureUnitName;
+    if (grams && label) portions.push({ label: String(label), grams });
+  }
+  return {
+    source: 'usda',
+    externalId: String(f.fdcId),
+    name: cleanName(f.description ?? 'Food'),
+    brand: f.brandOwner ?? f.brandName ?? null,
+    verified: true,
+    generic: false,
+    per100g: {
+      kcal, protein: round1(nut('203')), carbs: round1(nut('205')), fat: round1(nut('204')),
+      sugars: round1(nut('269')), fiber: round1(nut('291')), satFat: round1(nut('606')),
+      salt: sodiumMg != null ? round1((sodiumMg * 2.5) / 1000) : null,
+    },
+    servingSizeG: null,
+    portions: tidyPortions(portions).slice(0, 8),
+    imageUrl: null,
+  };
+}
+
+// POST with a JSON body: no query-string encoding of "Survey (FNDDS)" etc. for the gateway to trip over.
+async function usdaSearch(q: string, limit: number, dataType: string[]): Promise<Item[]> {
+  const j = await usdaGet(usdaUrl('foods/search'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: q, pageSize: limit, dataType }),
+  });
+  return (Array.isArray(j.foods) ? j.foods : []).map(usdaItem);
+}
+
+/** Full portion list of one food (search results don't carry portions for SR Legacy foods). */
+async function usdaPortions(fdcId: string): Promise<Portion[]> {
+  const d = await usdaGet(usdaUrl(`food/${encodeURIComponent(fdcId)}`));
+  const raw: Portion[] = [];
+  for (const p of (d.foodPortions ?? [])) {
+    const grams = num(p.gramWeight);
+    if (!grams) continue;
+    let label = typeof p.portionDescription === 'string' ? p.portionDescription : '';
+    if (!label || /not specified/i.test(label)) {
+      const unit = p.measureUnit?.name && p.measureUnit.name !== 'undetermined' ? p.measureUnit.name : '';
+      const what = String(p.modifier || unit || '').trim();
+      if (!what) continue;
+      label = `${num(p.amount) ?? 1} ${what}`;
     }
-    const sodiumMg = nut('307');
-    const portions: Portion[] = [];
-    for (const m of (f.foodMeasures ?? f.foodPortions ?? [])) {
-      const grams = num(m.gramWeight);
-      const label = m.disseminationText ?? m.modifier ?? m.portionDescription ?? m.measureUnitName;
-      // FNDDS adds a "Quantity not specified" default measure; it isn't a portion anyone would pick.
-      if (grams && grams > 0 && label && !/quantity not specified/i.test(String(label))) {
-        portions.push({ label: String(label), grams });
+    raw.push({ label, grams });
+  }
+  return tidyPortions(raw);
+}
+
+// ---------- generic pick ----------
+
+const words = (s: string): string[] => s.toLowerCase().match(/[a-z]+/g) ?? [];
+
+function singular(w: string): string {
+  if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 4 && /(ches|shes|sses|xes|oes)$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+
+// Processed forms that aren't "the plain food" even when the head word matches (unless the query asks for them,
+// e.g. "olive oil", "orange juice").
+const PROCESSED = new Set([
+  'dried', 'dehydrated', 'frozen', 'canned', 'powder', 'powdered', 'juice', 'substitute', 'imitation', 'babyfood',
+  'concentrate', 'mix', 'flour', 'oil', 'sauce', 'soup', 'candied', 'syrup', 'pickled',
+]);
+
+/** Display name of the generic food: the query as typed (letters only), first letter capitalized. */
+function genericName(q: string): string {
+  const s = words(q).join(' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * The plain version of `q` among USDA results, e.g. "egg" -> "Egg, whole, raw, fresh":
+ * - the description's first segment is made only of query words ("Egg", not "Egg burrito"),
+ * - every query word appears somewhere ("chicken breast" -> "Chicken, broilers or fryers, breast, ..."),
+ * - it's a plain form: a "raw…" or "whole…" segment, or a one-segment name (so not "Egg, Benedict"),
+ * - it isn't processed (dried, canned, juice, ...) unless the query says so, and it has energy data.
+ * Prefers "whole", then "raw", then the fewest segments.
+ */
+function pickGeneric(q: string, items: Item[]): Item | null {
+  const qWords = words(q).map(singular);
+  if (!qWords.length || qWords.length > 3) return null;
+  const asked = new Set([...words(q), ...qWords]);
+  let best: { item: Item; score: number } | null = null;
+  for (const it of items) {
+    if (it.source !== 'usda' || it.per100g.kcal == null) continue;
+    if (words(it.name).some((w) => PROCESSED.has(w) && !asked.has(w))) continue;
+    const segs = it.name.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (!segs.length) continue;
+    const head = words(segs[0]).map(singular);
+    const all = new Set(words(segs.join(' ')).map(singular));
+    if (!head.length || !head.every((w) => qWords.includes(w)) || !qWords.every((w) => all.has(w))) continue;
+    const whole = segs.some((s) => s.startsWith('whole'));
+    const raw = segs.some((s) => s.startsWith('raw'));
+    if (!whole && !raw && segs.length > 1) continue;
+    const score = (whole ? 3 : 0) + (raw ? 2 : 0) - segs.length;
+    if (!best || score > best.score) best = { item: it, score };
+  }
+  return best?.item ?? null;
+}
+
+function itemFromRow(r: any): Item {
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  return {
+    source: r.source,
+    externalId: r.external_id,
+    name: r.name,
+    brand: r.brand,
+    verified: true,
+    generic: !!r.is_generic,
+    per100g: {
+      kcal: n(r.energy_kcal_100g), protein: n(r.protein_100g), carbs: n(r.carbs_100g), fat: n(r.fat_100g),
+      sugars: n(r.sugars_100g), fiber: n(r.fiber_100g), satFat: n(r.saturated_fat_100g), salt: n(r.salt_100g),
+    },
+    servingSizeG: n(r.serving_size_g),
+    portions: Array.isArray(r.portions) ? r.portions : [],
+    imageUrl: r.image_url,
+  };
+}
+
+/** USDA text search with the generic food (if any) first; rows already marked generic keep their name. */
+async function searchUsda(q: string, limit: number, admin: Admin): Promise<Item[]> {
+  const display = genericName(q);
+  // A generic row already named after this query (display is letters and spaces only: no LIKE wildcards).
+  const namedQ = display
+    ? admin.from('foods').select('*').eq('source', 'usda').eq('is_generic', true).ilike('name', display).limit(1)
+    : null;
+  const [main, named] = await Promise.all([usdaSearch(q, limit, ['SR Legacy', 'Survey (FNDDS)']), namedQ]);
+  if (named?.error) console.error('generic lookup error', named.error.message);
+
+  // Results that are already generic (picked for another query) show with their clean name and sizes.
+  const ids = main.map((i) => i.externalId).filter(Boolean);
+  const gens = ids.length
+    ? await admin.from('foods').select('*').eq('source', 'usda').eq('is_generic', true).in('external_id', ids)
+    : null;
+  if (gens?.error) console.error('generic lookup error', gens.error.message);
+  const genById = new Map<string, Item>((gens?.data ?? []).map((r: any) => [String(r.external_id), itemFromRow(r)]));
+
+  let top: Item | null = named?.data?.[0] ? itemFromRow(named.data[0]) : null;
+  if (!top && display) {
+    // Plain raw/whole foods live in SR Legacy; the mixed search often ranks dishes above them.
+    const sr = await usdaSearch(q, 25, ['SR Legacy']).catch((e) => {
+      console.error('generic search error', String(e));
+      return [] as Item[];
+    });
+    const picked = pickGeneric(q, [...sr, ...main]);
+    if (picked) {
+      // Already generic under another query's name ("eggs" -> the "Egg" row): keep that name, don't flip it.
+      let existing = genById.get(picked.externalId) ?? null;
+      if (!existing) {
+        const { data } = await admin
+          .from('foods')
+          .select('*')
+          .eq('source', 'usda')
+          .eq('is_generic', true)
+          .eq('external_id', picked.externalId)
+          .maybeSingle();
+        if (data) existing = itemFromRow(data);
+      }
+      top = existing ?? { ...picked, name: display, generic: true };
+      if (!top.portions.length) {
+        top.portions = await usdaPortions(top.externalId).catch((e) => {
+          console.error('portions error', String(e));
+          return [] as Portion[];
+        });
       }
     }
-    return {
-      source: 'usda',
-      externalId: String(f.fdcId),
-      name: f.description ?? 'Food',
-      brand: f.brandOwner ?? f.brandName ?? null,
-      verified: true,
-      per100g: {
-        kcal, protein: round1(nut('203')), carbs: round1(nut('205')), fat: round1(nut('204')),
-        sugars: round1(nut('269')), fiber: round1(nut('291')), satFat: round1(nut('606')),
-        salt: sodiumMg != null ? round1((sodiumMg * 2.5) / 1000) : null,
-      },
-      servingSizeG: null,
-      portions: portions.slice(0, 8),
-      imageUrl: null,
-    };
-  });
+  }
+
+  const rest = main
+    .filter((i) => i.externalId !== top?.externalId)
+    .map((i) => genById.get(i.externalId) ?? i);
+  return (top ? [top, ...rest] : rest).slice(0, limit);
 }
+
+// ---------- Open Food Facts ----------
 
 function offProduct(p: any): Item | null {
   if (!p) return null;
@@ -114,6 +328,7 @@ function offProduct(p: any): Item | null {
     name: p.product_name || 'Unknown product',
     brand: brand || null,
     verified: false,
+    generic: false,
     per100g: {
       kcal: round1(kcal), protein: round1(num(nut.proteins_100g)), carbs: round1(num(nut.carbohydrates_100g)),
       fat: round1(num(nut.fat_100g)), sugars: round1(num(nut.sugars_100g)), fiber: round1(num(nut.fiber_100g)),
@@ -142,17 +357,6 @@ async function searchOff(q: string, limit: number): Promise<Item[]> {
     .slice(0, limit);
 }
 
-// One upsert statement can't touch the same row twice, so drop repeated items before caching.
-function dedupe(items: Item[]): Item[] {
-  const seen = new Set<string>();
-  return items.filter((i) => {
-    const k = `${i.source}:${i.externalId}`;
-    if (!i.externalId || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
-
 async function lookupBarcode(barcode: string): Promise<Item | null> {
   const fields = 'product_name,brands,nutriments,image_front_small_url,serving_size,serving_quantity';
   const res = await fetch(
@@ -165,6 +369,17 @@ async function lookupBarcode(barcode: string): Promise<Item | null> {
   return offProduct({ ...j.product, code: barcode });
 }
 
+// One upsert statement can't touch the same row twice, so drop repeated items before caching.
+function dedupe(items: Item[]): Item[] {
+  const seen = new Set<string>();
+  return items.filter((i) => {
+    const k = `${i.source}:${i.externalId}`;
+    if (!i.externalId || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -174,17 +389,17 @@ Deno.serve(async (req) => {
     const barcode = String(body.barcode ?? url.searchParams.get('barcode') ?? '').trim();
     const source = String(body.source ?? url.searchParams.get('source') ?? 'usda');
     const limit = Math.min(Number(body.limit ?? url.searchParams.get('limit') ?? 25) || 25, 40);
+    const admin = makeAdmin();
 
     let items: Item[] = [];
     if (barcode) {
       const one = await lookupBarcode(barcode);
       items = one ? [one] : [];
     } else if (q) {
-      items = source === 'off' ? await searchOff(q, limit) : await searchUsda(q, limit);
+      items = source === 'off' ? await searchOff(q, limit) : await searchUsda(q, limit, admin);
     }
     items = dedupe(items);
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const rows = items.map((i) => ({
       source: i.source,
       external_id: i.externalId,
@@ -203,6 +418,7 @@ Deno.serve(async (req) => {
       image_url: i.imageUrl,
       portions: i.portions,
       is_public: true,
+      is_generic: i.generic,
     }));
 
     const idByExt = new Map<string, string>();
