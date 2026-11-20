@@ -202,10 +202,26 @@ const PROCESSED = new Set([
   'concentrate', 'mix', 'flour', 'oil', 'sauce', 'soup', 'candied', 'syrup', 'pickled',
 ]);
 
-/** Display name of the generic food: the query as typed (letters only), first letter capitalized. */
-function genericName(q: string): string {
-  const s = words(q).join(' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
+// Preparation words: not part of a generic's name; a cooked staple gets a " (cooked)" suffix instead.
+const COOK_WORDS = new Set(['cooked', 'boiled', 'steamed']);
+
+// Foods logged cooked whose "raw" USDA entries are dry weight (raw white rice ~360 kcal/100 g, cooked ~130).
+const DRY_STAPLES = new Set([
+  'rice', 'barley', 'millet', 'quinoa', 'oat', 'buckwheat', 'couscous', 'bulgur', 'pasta', 'noodle', 'spaghetti',
+  'macaroni', 'lentil', 'chickpea', 'bean',
+]);
+
+/** Query words that identify the food: letters only, singular, cooking words dropped. */
+const foodWords = (s: string): string[] => words(s).map(singular).filter((w) => !COOK_WORDS.has(w));
+
+/**
+ * Display name of an auto-picked generic: the query as typed (letters only, cooking words dropped), first letter
+ * capitalized, plus " (cooked)" for a cooked staple ("white rice" -> "White rice (cooked)").
+ */
+function genericName(q: string, cooked = false): string {
+  const s = words(q).filter((w) => !COOK_WORDS.has(w)).join(' ');
+  const name = s.charAt(0).toUpperCase() + s.slice(1);
+  return cooked && name ? `${name} (cooked)` : name;
 }
 
 /**
@@ -215,12 +231,14 @@ function genericName(q: string): string {
  * - it's a plain form: a "raw…" or "whole…" segment, or a one-segment name (so not "Egg, Benedict"),
  * - it isn't processed (dried, canned, juice, ...) unless the query says so, and it has energy data.
  * Prefers "whole", then "raw", then the fewest segments.
+ * Dry staples (rice, pasta, oats, lentils, ...) are the exception: raw/dry entries are skipped and the plain
+ * cooked one is picked ("Rice, white, cooked, no added fat"), flagged `cooked`.
  */
-function pickGeneric(q: string, items: Item[]): Item | null {
-  const qWords = words(q).map(singular);
+function pickGeneric(q: string, items: Item[]): { item: Item; cooked: boolean } | null {
+  const qWords = foodWords(q);
   if (!qWords.length || qWords.length > 3) return null;
   const asked = new Set([...words(q), ...qWords]);
-  let best: { item: Item; score: number } | null = null;
+  let best: { item: Item; cooked: boolean; score: number } | null = null;
   for (const it of items) {
     if (it.source !== 'usda' || it.per100g.kcal == null) continue;
     if (words(it.name).some((w) => PROCESSED.has(w) && !asked.has(w))) continue;
@@ -229,13 +247,23 @@ function pickGeneric(q: string, items: Item[]): Item | null {
     const head = words(segs[0]).map(singular);
     const all = new Set(words(segs.join(' ')).map(singular));
     if (!head.length || !head.every((w) => qWords.includes(w)) || !qWords.every((w) => all.has(w))) continue;
-    const whole = segs.some((s) => s.startsWith('whole'));
-    const raw = segs.some((s) => s.startsWith('raw'));
-    if (!whole && !raw && segs.length > 1) continue;
-    const score = (whole ? 3 : 0) + (raw ? 2 : 0) - segs.length;
-    if (!best || score > best.score) best = { item: it, score };
+    const staple = head.some((w) => DRY_STAPLES.has(w));
+    let score: number;
+    if (staple) {
+      if (segs.some((s) => /^(raw|uncooked|dry)\b/.test(s))) continue;
+      if (!segs.some((s) => /^(cooked|boiled|steamed)\b/.test(s))) continue;
+      const plain = segs.includes('no added fat') || segs.some((s) => s.startsWith('without salt'));
+      const extras = segs.some((s) => /^(made with|fat added|with )/.test(s));
+      score = 2 + (plain ? 1 : 0) - (extras ? 2 : 0) - segs.length;
+    } else {
+      const whole = segs.some((s) => s.startsWith('whole'));
+      const raw = segs.some((s) => s.startsWith('raw'));
+      if (!whole && !raw && segs.length > 1) continue;
+      score = (whole ? 3 : 0) + (raw ? 2 : 0) - segs.length;
+    }
+    if (!best || score > best.score) best = { item: it, cooked: staple, score };
   }
-  return best?.item ?? null;
+  return best ? { item: best.item, cooked: best.cooked } : null;
 }
 
 function itemFromRow(r: any): Item {
@@ -245,7 +273,7 @@ function itemFromRow(r: any): Item {
     externalId: r.external_id,
     name: r.name,
     brand: r.brand,
-    verified: true,
+    verified: r.source === 'usda',
     generic: !!r.is_generic,
     per100g: {
       kcal: n(r.energy_kcal_100g), protein: n(r.protein_100g), carbs: n(r.carbs_100g), fat: n(r.fat_100g),
@@ -257,46 +285,54 @@ function itemFromRow(r: any): Item {
   };
 }
 
-/** USDA text search with the generic food (if any) first; rows already marked generic keep their name. */
+/**
+ * An existing generic food (any source, auto-picked or curated) whose name holds every query word, so "rice"
+ * finds "White rice (cooked)" and "eggs" finds "Egg" without a new pick. Exact name first, then the shortest.
+ */
+async function findGeneric(q: string, admin: Admin): Promise<Item | null> {
+  const qWords = foodWords(q);
+  if (!qWords.length) return null;
+  // qWords are letters only, so the LIKE pattern has no wildcards of its own.
+  const { data, error } = await admin.from('foods').select('*').eq('is_generic', true).ilike('name', `%${qWords[0]}%`).limit(50);
+  if (error) {
+    console.error('generic lookup error', error.message);
+    return null;
+  }
+  const matches = (data ?? []).filter((r: any) => {
+    const nameWords = new Set(foodWords(r.name));
+    return qWords.every((w) => nameWords.has(w));
+  });
+  const exact = (r: any) => (foodWords(r.name).join(' ') === qWords.join(' ') ? 1 : 0);
+  matches.sort((a: any, b: any) => exact(b) - exact(a) || a.name.length - b.name.length);
+  return matches[0] ? itemFromRow(matches[0]) : null;
+}
+
+/** USDA text search with the generic food (if any) first. */
 async function searchUsda(q: string, limit: number, admin: Admin): Promise<Item[]> {
-  const display = genericName(q);
-  // A generic row already named after this query (display is letters and spaces only: no LIKE wildcards).
-  const namedQ = display
-    ? admin.from('foods').select('*').eq('source', 'usda').eq('is_generic', true).ilike('name', display).limit(1)
-    : null;
-  const [main, named] = await Promise.all([usdaSearch(q, limit, ['SR Legacy', 'Survey (FNDDS)']), namedQ]);
-  if (named?.error) console.error('generic lookup error', named.error.message);
+  const [main, existing] = await Promise.all([
+    usdaSearch(q, limit, ['SR Legacy', 'Survey (FNDDS)']),
+    findGeneric(q, admin),
+  ]);
 
-  // Results that are already generic (picked for another query) show with their clean name and sizes.
-  const ids = main.map((i) => i.externalId).filter(Boolean);
-  const gens = ids.length
-    ? await admin.from('foods').select('*').eq('source', 'usda').eq('is_generic', true).in('external_id', ids)
-    : null;
-  if (gens?.error) console.error('generic lookup error', gens.error.message);
-  const genById = new Map<string, Item>((gens?.data ?? []).map((r: any) => [String(r.external_id), itemFromRow(r)]));
-
-  let top: Item | null = named?.data?.[0] ? itemFromRow(named.data[0]) : null;
-  if (!top && display) {
+  let top: Item | null = existing;
+  if (!top) {
     // Plain raw/whole foods live in SR Legacy; the mixed search often ranks dishes above them.
     const sr = await usdaSearch(q, 25, ['SR Legacy']).catch((e) => {
       console.error('generic search error', String(e));
       return [] as Item[];
     });
     const picked = pickGeneric(q, [...sr, ...main]);
-    if (picked) {
+    const name = picked ? genericName(q, picked.cooked) : '';
+    if (picked && name) {
       // Already generic under another query's name ("eggs" -> the "Egg" row): keep that name, don't flip it.
-      let existing = genById.get(picked.externalId) ?? null;
-      if (!existing) {
-        const { data } = await admin
-          .from('foods')
-          .select('*')
-          .eq('source', 'usda')
-          .eq('is_generic', true)
-          .eq('external_id', picked.externalId)
-          .maybeSingle();
-        if (data) existing = itemFromRow(data);
-      }
-      top = existing ?? { ...picked, name: display, generic: true };
+      const { data } = await admin
+        .from('foods')
+        .select('*')
+        .eq('source', 'usda')
+        .eq('is_generic', true)
+        .eq('external_id', picked.item.externalId)
+        .maybeSingle();
+      top = data ? itemFromRow(data) : { ...picked.item, name, generic: true };
       if (!top.portions.length) {
         top.portions = await usdaPortions(top.externalId).catch((e) => {
           console.error('portions error', String(e));
@@ -306,9 +342,7 @@ async function searchUsda(q: string, limit: number, admin: Admin): Promise<Item[
     }
   }
 
-  const rest = main
-    .filter((i) => i.externalId !== top?.externalId)
-    .map((i) => genById.get(i.externalId) ?? i);
+  const rest = main.filter((i) => !(i.source === top?.source && i.externalId === top?.externalId));
   return (top ? [top, ...rest] : rest).slice(0, limit);
 }
 
@@ -399,6 +433,19 @@ Deno.serve(async (req) => {
       items = source === 'off' ? await searchOff(q, limit) : await searchUsda(q, limit, admin);
     }
     items = dedupe(items);
+
+    // Generic rows (auto-picked or curated, e.g. "Basmati rice (cooked)") keep their name, portions and flag
+    // wherever they appear, so a later search or barcode scan of the same food doesn't overwrite them.
+    if (items.length) {
+      const { data: gens, error } = await admin
+        .from('foods')
+        .select('*')
+        .eq('is_generic', true)
+        .in('external_id', items.map((i) => i.externalId));
+      if (error) console.error('generic lookup error', error.message);
+      const byKey = new Map<string, Item>((gens ?? []).map((r: any) => [`${r.source}:${r.external_id}`, itemFromRow(r)]));
+      items = items.map((i) => byKey.get(`${i.source}:${i.externalId}`) ?? i);
+    }
 
     const rows = items.map((i) => ({
       source: i.source,

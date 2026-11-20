@@ -165,7 +165,7 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 
 ## Database
 - Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
-  `0004_foods_upsert_key`, `0005_generic_foods_search`). Apply in order.
+  `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`). Apply in order.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
 - `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
   through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
@@ -231,8 +231,18 @@ description's first segment must be only query words, every query word must appe
 segment (or a one-segment name), and processed forms (dried, juice, oil, …) are skipped unless asked for. It's
 named after the query ("Egg", "Chicken breast"), gets USDA's full portion list from `/food/{id}` (sizes ordered
 Small → Jumbo), and is saved with `foods.is_generic = true`; from then on that row keeps its name and portions
-and is found by name without extra USDA calls. Quality varies by food (e.g. "rice" finds no plain rice,
-"chicken breast" has one portion). USDA's gateway sometimes answers valid requests with an nginx 400, so search
+and is found without extra USDA calls: any generic whose name holds every query word is reused ("rice" ->
+"White rice (cooked)", "eggs" -> "Egg"). Generic rows keep their name/portions wherever they appear, so later
+searches or barcode scans never overwrite them. **Dry staples** (rice, pasta, oats, lentils, beans, quinoa, …):
+USDA's raw entries are dry weight (raw rice 360 kcal/100 g vs ~130 cooked), so the pick skips raw/dry ones,
+takes the plain cooked entry and names it "<query> (cooked)". Quality still varies (e.g. "chicken breast" has
+one portion).
+
+**Hand-set generics (owner, 2026-11-21, migration 0006):** "White rice (cooked)" (USDA FNDDS 2708408, 129 kcal,
+1 cup cooked = 158 g) and "Basmati rice (cooked)" (USDA has no basmati: Open Food Facts 20720155, Lidl's cooked
+label values, 125 kcal; Grams only, shows the Open Food Facts badge). `search_foods` lists generic rows of any
+source in the default search. To add another must-have food, follow 0006 (upsert by `(source, external_id)`
+with `is_generic = true`). USDA's gateway sometimes answers valid requests with an nginx 400, so search
 is a POST with a JSON body and 400/5xx are retried once.
 
 Client rules:
@@ -249,10 +259,11 @@ Client rules:
   switches to it) the amount field starts empty with a "0" placeholder, so the user types without deleting digits.
   Search rows for such foods show kcal per 100 g, and their + opens the detail screen instead of quick-adding.
 
-## Data model additions (0003–0005)
+## Data model additions (0003–0006)
 - `foods.portions` jsonb (named portions), unique `(source, external_id)` for upserts (0004 made it non-partial).
 - `food_favorites(user_id, food_id)` with RLS.
 - `food_log_entries.serving_label`.
 - 0005: `foods.is_generic`; `search_foods(q, packaged, lim)` RPC (security invoker, RLS applies); clients may
   only insert/update **private** custom foods (`not is_public and not is_generic`), since search shows every
   public row to every user; `foods` policies use `(select auth.uid())`.
+- 0006: the two rice generics above; `search_foods` includes generic rows of any source when not packaged.
