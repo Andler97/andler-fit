@@ -85,8 +85,9 @@ export + delete as a P1 chore before any public launch.
 - OFF text results are crowd-sourced. Ones with no energy value are hidden from Packaged search (owner,
   2026-11-21; the function over-fetches to keep ~25 results), but barcode lookups still return them. Implausible
   values (e.g. a 5 kcal "Nutella") still show.
-- Three USDA Foundation rows cached before 0005 ("Eggs, Grade A, Large, egg white / whole / yolk") still show in
-  live search; new searches don't add Foundation foods. "egg whole" is in a diary entry and a favorite.
+- One USDA Foundation row cached before 0005 ("Eggs, Grade A, Large, egg whole") is kept because a diary entry and
+  a favorite use it, so it still shows in live search; the unused egg white / yolk rows were deleted (owner,
+  2026-11-21). New searches don't add Foundation foods.
 - RN-web renders `accessibilityRole="button"` as a real `<button>`: never nest one inside another (the meal
   card is a role-less, `accessible={false}` Pressable around the labelled + button).
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
