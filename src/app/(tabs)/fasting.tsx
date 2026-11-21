@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Button, Card, Ionicons, Pill, Screen, type IconName } from '@/components/kit';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Button, Card, Ionicons, Pill, Screen, Toggle, type IconName } from '@/components/kit';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import { fastingTimes, fmtClock, fmtDuration, parseHHMM } from '@/lib/fasting';
@@ -13,13 +13,6 @@ const SAVED_MESSAGE: Record<ScheduleResult, string> = {
   disabled: 'Fasting reminders turned off.',
   denied: 'Settings saved, but notifications are blocked. Allow them for andler-fit in system settings to get reminders.',
   unsupported: 'Settings saved. Reminders only work in the mobile app.',
-};
-
-// Same switch look as add-food (red on, gray off) instead of the platform default green.
-const SWITCH_COLORS = {
-  trackColor: { true: colors.primary, false: colors.border },
-  thumbColor: colors.white,
-  ios_backgroundColor: colors.border,
 };
 
 const PROTOCOLS: { key: FastingProtocol; label: string; minutes: number }[] = [
@@ -97,7 +90,7 @@ export default function Fasting() {
         <Card style={{ marginBottom: space.md }}>
           <View style={s.rowBetween}>
             <Text style={s.label}>Enabled</Text>
-            <Switch value={enabled} onValueChange={setEnabled} {...SWITCH_COLORS} />
+            <Toggle value={enabled} onValueChange={setEnabled} label="Fasting enabled" />
           </View>
         </Card>
 
@@ -125,14 +118,14 @@ export default function Fasting() {
         <Card style={{ marginTop: space.md }}>
           <View style={s.rowBetween}>
             <Text style={s.label}>Notify when window opens</Text>
-            <Switch value={notifyStart} onValueChange={setNotifyStart} {...SWITCH_COLORS} />
+            <Toggle value={notifyStart} onValueChange={setNotifyStart} label="Notify when window opens" />
           </View>
           <View style={[s.rowBetween, { marginTop: space.sm }]}>
             <View style={{ flex: 1, marginRight: space.sm }}>
               <Text style={s.label}>Notify when fasting starts</Text>
               <Text style={[s.muted, { marginTop: 2 }]}>Plus a fat-burning check-in about 12 h in</Text>
             </View>
-            <Switch value={notifyEnd} onValueChange={setNotifyEnd} {...SWITCH_COLORS} />
+            <Toggle value={notifyEnd} onValueChange={setNotifyEnd} label="Notify when fasting starts" />
           </View>
         </Card>
 

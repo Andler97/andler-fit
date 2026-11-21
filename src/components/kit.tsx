@@ -1,7 +1,8 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -86,6 +87,50 @@ export function Pill({ label, active, onPress }: { label: string; active: boolea
       ]}
     >
       <Text style={{ color: active ? colors.white : colors.text, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const TOGGLE = { width: 56, height: 30, pad: 2 };
+const THUMB = TOGGLE.height - TOGGLE.pad * 2;
+
+/**
+ * On/off switch: white knob, red track with "ON" when on, gray when off. Replaces RN's Switch, which can't show
+ * a label and draws its own thumb colors on web.
+ */
+export function Toggle({
+  value,
+  onValueChange,
+  label,
+  disabled,
+}: {
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  /** Read by screen readers; the visible label sits next to the toggle. */
+  label: string;
+  disabled?: boolean;
+}) {
+  const [pos] = useState(() => new Animated.Value(value ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(pos, { toValue: value ? 1 : 0, duration: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [value, pos]);
+  const translateX = pos.interpolate({ inputRange: [0, 1], outputRange: [0, TOGGLE.width - THUMB - TOGGLE.pad * 2] });
+  return (
+    <Pressable
+      onPress={() => onValueChange(!value)}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value} // RN-web reads this one, not accessibilityState.checked
+      style={[
+        styles.toggle,
+        { backgroundColor: value ? colors.primaryDark : colors.border, opacity: disabled ? 0.5 : 1 },
+      ]}
+    >
+      {value ? <Text style={styles.toggleText}>ON</Text> : null}
+      <Animated.View style={[styles.toggleThumb, { transform: [{ translateX }] }]} />
     </Pressable>
   );
 }
@@ -376,6 +421,22 @@ export function confirmAsync(title: string, message: string, confirmText = 'Dele
 
 const styles = StyleSheet.create({
   iconBtn: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  toggle: {
+    width: TOGGLE.width,
+    height: TOGGLE.height,
+    borderRadius: TOGGLE.height / 2,
+    padding: TOGGLE.pad,
+    justifyContent: 'center',
+  },
+  toggleText: {
+    position: 'absolute',
+    left: 9,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    color: colors.white,
+  },
+  toggleThumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: colors.white },
   section: { fontSize: 13, fontWeight: '700', letterSpacing: 1.2, color: colors.muted, textTransform: 'uppercase', marginTop: space.lg, marginBottom: space.sm },
   barTrack: { height: 6, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: radius.pill },

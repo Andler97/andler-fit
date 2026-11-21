@@ -5,13 +5,12 @@ import {
   Pressable,
   SectionList,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { IconButton, Ionicons, Screen, SectionTitle } from '@/components/kit';
+import { IconButton, Ionicons, Screen, SectionTitle, Toggle } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
 import { dayTitle, isISODate, mealForNow, todayLocalISO } from '@/lib/dates';
 import { isMealType, mealLabel } from '@/lib/diary';
@@ -243,15 +242,13 @@ export default function AddFood() {
 
       <View style={st.toggleRow}>
         <Text style={st.toggleLabel}>Packaged foods</Text>
-        <Switch
+        <Toggle
           value={packaged}
           onValueChange={(v) => {
             setPackaged(v);
             search(query, v);
           }}
-          trackColor={{ true: colors.primary, false: colors.border }}
-          thumbColor={colors.white}
-          ios_backgroundColor={colors.border}
+          label="Packaged foods"
         />
       </View>
 

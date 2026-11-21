@@ -90,7 +90,8 @@ export + delete as a P1 chore before any public launch.
   settings load also overwrites anything toggled before it returns.
 - Contrast: fat (`#636366`) on a card is 2.8:1, under 3:1 for graphics; the ring/bar track (`border`) is a faint
   1.2:1 on a card. Text, muted text and red text/icons are ≥ 5:1.
-- On web only, an "on" `Switch` thumb is RN-web's teal (`activeThumbColor`, not in RN's types); iOS shows white.
+- Use the kit's `Toggle`, not RN's `Switch` (owner, 2026-11-21: white knob, "ON" inside the red track). `Switch`
+  can't show a label, and on web it paints its own teal thumb.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
   portions, so those results offer Grams only. OFF barcode products get "Serving (x g)".
 - OFF text results are crowd-sourced. Ones with no energy value are hidden from Packaged search (owner,
@@ -217,7 +218,7 @@ src/providers/      auth.tsx (session + social sign-in)
 src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions/macros/track/favorites),
                     diary (meals, ranges, day load), fasting (HH:MM parsing, window/ketosis times), errors,
                     notifications, dates (local ISO days, relative day labels), theme
-src/components/     kit.tsx (Screen/Button/Card/Pill/IconButton/Ring/ProgressBar/SelectSheet/DatePickerSheet/
+src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/DatePickerSheet/
                     confirmAsync),
                     goal-form.tsx (onboarding + edit goal)
 src/types/db.ts     hand-written row types
