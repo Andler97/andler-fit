@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Card, IconButton, ProgressBar, Ring, Screen, SectionTitle, confirmAsync } from '@/components/kit';
+import { Card, IconButton, Ionicons, ProgressBar, Ring, Screen, SectionTitle, confirmAsync } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
 import { todayLocalISO } from '@/lib/dates';
 import { MEALS, deleteEntry, loadDay, mealRange, sumEntries } from '@/lib/diary';
@@ -37,15 +38,22 @@ export default function Today() {
     }, [load]),
   );
 
-  const remove = async (entry: FoodLogEntry) => {
+  // The one entry row whose Delete action is showing; opening another row closes it.
+  const openRow = useRef<SwipeableMethods | null>(null);
+
+  /** Confirms, then deletes. Resolves true when the entry was deleted. */
+  const remove = async (entry: FoodLogEntry): Promise<boolean> => {
     const ok = await confirmAsync('Delete entry?', `Remove ${entry.food_name} from today?`);
-    if (!ok) return;
+    if (!ok) return false;
     try {
       await deleteEntry(entry.id);
     } catch (e) {
       setError(errorMessage(e, 'Could not delete the entry.'));
+      return false;
     }
+    setEntries((es) => es.filter((x) => x.id !== entry.id));
     load();
+    return true;
   };
 
   const totals = sumEntries(entries);
@@ -103,6 +111,7 @@ export default function Today() {
             dailyKcal={target}
             onAdd={() => router.push({ pathname: '/add-food', params: { meal: m.key } })}
             onDelete={remove}
+            openRow={openRow}
           />
         ))}
       </ScrollView>
@@ -154,19 +163,21 @@ function MealCard({
   dailyKcal,
   onAdd,
   onDelete,
+  openRow,
 }: {
   meal: MealType;
   label: string;
   entries: FoodLogEntry[];
   dailyKcal: number | null;
   onAdd: () => void;
-  onDelete: (e: FoodLogEntry) => void;
+  onDelete: (e: FoodLogEntry) => Promise<boolean>;
+  openRow: RefObject<SwipeableMethods | null>;
 }) {
   const kcal = Math.round(sumEntries(entries).kcal);
   const range = dailyKcal ? mealRange(dailyKcal, meal) : null;
-  // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; long-press an entry
-  // to delete it. The card is only a touch target: no button role (RN-web would render a <button> around the
-  // + <button>) and not grouped for screen readers, which use the labelled + instead.
+  // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; swipe an entry left
+  // (or long-press it) to delete it. The card is only a touch target: no button role (RN-web would render a
+  // <button> around the + <button>) and not grouped for screen readers, which use the labelled + instead.
   return (
     <Pressable
       onPress={onAdd}
@@ -192,21 +203,7 @@ function MealCard({
       {entries.length > 0 ? (
         <View style={st.entries}>
           {entries.map((e) => (
-            <Pressable
-              key={e.id}
-              onPress={onAdd}
-              onLongPress={() => onDelete(e)}
-              accessibilityHint="Long-press to delete"
-              style={({ pressed }) => [st.entry, pressed && { opacity: 0.6 }]}
-            >
-              <View style={{ flex: 1, marginRight: space.sm }}>
-                <Text style={st.entryName} numberOfLines={1}>
-                  {e.food_name}
-                </Text>
-                <Text style={st.entrySub}>{entryAmount(e)}</Text>
-              </View>
-              <Text style={st.entryKcal}>{Math.round(Number(e.kcal))} kcal</Text>
-            </Pressable>
+            <EntryRow key={e.id} entry={e} onPress={onAdd} onDelete={onDelete} openRow={openRow} />
           ))}
         </View>
       ) : null}
@@ -214,6 +211,74 @@ function MealCard({
     </Pressable>
   );
 }
+
+/** A diary entry: swipe left to reveal a red Delete; long-press (or the screen-reader action) also deletes. */
+function EntryRow({
+  entry,
+  onPress,
+  onDelete,
+  openRow,
+}: {
+  entry: FoodLogEntry;
+  onPress: () => void;
+  onDelete: (e: FoodLogEntry) => Promise<boolean>;
+  openRow: RefObject<SwipeableMethods | null>;
+}) {
+  const swipe = useRef<SwipeableMethods | null>(null);
+  const del = async () => {
+    const deleted = await onDelete(entry);
+    if (deleted) {
+      if (openRow.current === swipe.current) openRow.current = null;
+    } else {
+      swipe.current?.close();
+    }
+  };
+  return (
+    <Swipeable
+      ref={swipe}
+      overshootRight={false}
+      rightThreshold={DELETE_WIDTH / 2}
+      containerStyle={st.swipe}
+      onSwipeableWillOpen={() => {
+        if (openRow.current && openRow.current !== swipe.current) openRow.current.close();
+        openRow.current = swipe.current;
+      }}
+      onSwipeableClose={() => {
+        if (openRow.current === swipe.current) openRow.current = null;
+      }}
+      renderRightActions={() => (
+        <Pressable
+          onPress={del}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${entry.food_name}`}
+          style={({ pressed }) => [st.deleteAction, pressed && { opacity: 0.85 }]}
+        >
+          <Ionicons name="trash-outline" size={20} color={colors.white} />
+          <Text style={st.deleteText}>Delete</Text>
+        </Pressable>
+      )}
+    >
+      <Pressable
+        onPress={onPress}
+        onLongPress={del}
+        accessibilityHint="Swipe left or long-press to delete"
+        accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
+        onAccessibilityAction={(ev) => ev.nativeEvent.actionName === 'delete' && del()}
+        style={({ pressed }) => [st.entry, pressed && { opacity: 0.6 }]}
+      >
+        <View style={{ flex: 1, marginRight: space.sm }}>
+          <Text style={st.entryName} numberOfLines={1}>
+            {entry.food_name}
+          </Text>
+          <Text style={st.entrySub}>{entryAmount(entry)}</Text>
+        </View>
+        <Text style={st.entryKcal}>{Math.round(Number(entry.kcal))} kcal</Text>
+      </Pressable>
+    </Swipeable>
+  );
+}
+
+const DELETE_WIDTH = 88;
 
 const st = StyleSheet.create({
   header: { paddingTop: space.md, paddingBottom: space.md },
@@ -236,7 +301,24 @@ const st = StyleSheet.create({
   mealSub: { fontSize: 14, color: colors.muted, marginTop: 4 },
   mealKcal: { fontWeight: '700', color: colors.text },
   entries: { marginTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
-  entry: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+  // Rows run edge to edge inside the card so the Delete action meets the card's border. The row needs an
+  // opaque background: the action sits behind it until the row slides.
+  swipe: { marginHorizontal: -space.md },
+  entry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: space.md,
+    backgroundColor: colors.card,
+  },
+  deleteAction: {
+    width: DELETE_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    backgroundColor: colors.danger,
+  },
+  deleteText: { fontSize: 13, fontWeight: '700', color: colors.white },
   entryName: { fontSize: 15, fontWeight: '600', color: colors.text },
   entrySub: { fontSize: 13, color: colors.muted, marginTop: 2 },
   entryKcal: { fontSize: 14, fontWeight: '700', color: colors.text },

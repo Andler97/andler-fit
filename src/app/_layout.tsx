@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { colors } from '@/lib/theme';
@@ -45,11 +46,14 @@ function InitialLayout() {
 }
 
 export default function RootLayout() {
+  // Gesture handler (swipe-to-delete in the diary) needs its root view above every gesture.
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <InitialLayout />
-      </AuthProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <InitialLayout />
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
