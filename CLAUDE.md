@@ -51,7 +51,9 @@ exercise illustrations/animations. **Owner, 2026-11-20:** where a color has to b
 card `#1C1C1E`, border `#2C2C2E`, text `#FAFAFA`, muted `#8E8E93`, primary/danger `#FF453A`, macros
 carbs/protein/fat = `#8E8E93`/`#FF453A`/`#636366`); the app is dark-only (`userInterfaceStyle: "dark"`, light
 status bar, a navigation theme built from the tokens in the root layout). Bottom sheets use `card`, one step above
-the page. The app icon and splash (blue `#208AEF`) are still Expo template placeholders. Build UI
+the page. **Red fills under white text or icons use `primaryDark`** (buttons, + buttons, active pills, the calendar's
+selected day, Delete; owner, 2026-11-21): white on `primary` is 3.4:1, under WCAG AA, and 5.0:1 on `primaryDark`.
+`primary` stays for red text, icons, rings, bars and switch tracks. The app icon and splash (blue `#208AEF`) are still Expo template placeholders. Build UI
 on the tokens in `src/lib/theme.ts` so the palette can be swapped later, and don't introduce a visual direction
 of your own. Lifesum screenshots are the owner's reference for food-logging layout; the board's "Nutritional
 information" panel was explicitly left out for now.
@@ -86,9 +88,8 @@ export + delete as a P1 chore before any public launch.
 - Diary entries can only be deleted (swipe left or long-press, with a confirm), not edited.
 - Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them. The fasting
   settings load also overwrites anything toggled before it returns.
-- Contrast: white on `primary` (`#FF453A`) is 3.4:1, under WCAG AA's 4.5:1 for normal text (Track/Save/Sign out
-  labels, active pills, the Delete action); `primaryDark` would give 5.0:1. Fat (`#636366`) on a card is 2.8:1.
-  Everything else is ≥ 5:1. Owner's palette, kept as given.
+- Contrast: fat (`#636366`) on a card is 2.8:1, under 3:1 for graphics; the ring/bar track (`border`) is a faint
+  1.2:1 on a card. Text, muted text and red text/icons are ≥ 5:1.
 - On web only, an "on" `Switch` thumb is RN-web's teal (`activeThumbColor`, not in RN's types); iOS shows white.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
   portions, so those results offer Grams only. OFF barcode products get "Serving (x g)".

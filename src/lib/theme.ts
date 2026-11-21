@@ -2,7 +2,9 @@
 // the Azi Checklist, so keep every color here and swap values in one place; screens never hard-code colors.
 // The neutrals follow iOS's dark system grays.
 export const colors = {
+  /** Red text, icons, rings, bars and switch tracks on the dark surfaces (≥ 5:1). */
   primary: '#FF453A',
+  /** Red fills under white text or icons (buttons, + buttons, active pills, Delete): white is 5.0:1 here, 3.4:1 on primary. */
   primaryDark: '#D7263D',
   primarySoft: 'rgba(255,69,58,0.16)',
   bg: '#000000',

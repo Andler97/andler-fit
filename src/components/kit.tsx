@@ -43,12 +43,11 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
 }) {
+  // Red fills under white text use primaryDark: white on primary is only 3.4:1 (owner, 2026-11-21).
   const bg =
-    variant === 'primary'
-      ? colors.primary
-      : variant === 'danger'
-        ? colors.danger
-        : variant === 'dark'
+    variant === 'primary' || variant === 'danger'
+      ? colors.primaryDark
+      : variant === 'dark'
           ? colors.black
           : variant === 'light'
             ? colors.white
@@ -80,7 +79,10 @@ export function Pill({ label, active, onPress }: { label: string; active: boolea
       onPress={onPress}
       style={[
         styles.pill,
-        { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border },
+        {
+          backgroundColor: active ? colors.primaryDark : colors.card,
+          borderColor: active ? colors.primaryDark : colors.border,
+        },
       ]}
     >
       <Text style={{ color: active ? colors.white : colors.text, fontWeight: '600' }}>{label}</Text>
@@ -89,8 +91,8 @@ export function Pill({ label, active, onPress }: { label: string; active: boolea
 }
 
 /**
- * Round icon button. `card` sits on the page background, `light` on a card, `filled` uses the primary
- * color, `plain` is a bare icon.
+ * Round icon button. `card` sits on the page background, `light` on a card, `filled` is red (primaryDark, so
+ * its white icon has contrast), `plain` is a bare icon.
  */
 export function IconButton({
   icon,
@@ -112,7 +114,7 @@ export function IconButton({
 }) {
   const bg =
     variant === 'filled'
-      ? colors.primary
+      ? colors.primaryDark
       : variant === 'card'
         ? colors.card
         : variant === 'light'
@@ -329,7 +331,7 @@ export function DatePickerSheet({
                     accessibilityState={{ selected, disabled }}
                     style={[
                       styles.calDay,
-                      selected && { backgroundColor: colors.primary },
+                      selected && { backgroundColor: colors.primaryDark },
                       iso === today && !selected && { borderWidth: 1, borderColor: colors.primary },
                     ]}
                   >

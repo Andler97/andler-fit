@@ -412,7 +412,7 @@ const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.primaryDark, // under white text, like every red fill (see theme.ts)
   },
   deleteText: { fontSize: 13, fontWeight: '700', color: colors.white },
   entryName: { fontSize: 15, fontWeight: '600', color: colors.text },
