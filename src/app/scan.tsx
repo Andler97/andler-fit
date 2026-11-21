@@ -3,15 +3,16 @@ import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } 
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Screen } from '@/components/kit';
-import { mealForNow } from '@/lib/dates';
+import { isISODate, mealForNow, todayLocalISO } from '@/lib/dates';
 import { isMealType } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import { foodKey, lookupBarcode } from '@/lib/food';
 import { colors, space } from '@/lib/theme';
 
 export default function Scan() {
-  const params = useLocalSearchParams<{ meal?: string }>();
+  const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = isMealType(params.meal) ? params.meal : mealForNow();
+  const day = isISODate(params.date) ? params.date : todayLocalISO();
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(true);
@@ -40,7 +41,7 @@ export default function Scan() {
         ]);
         return;
       }
-      router.push({ pathname: '/food/[id]', params: { id: foodKey(item), meal } });
+      router.push({ pathname: '/food/[id]', params: { id: foodKey(item), meal, date: day } });
     } catch (e) {
       Alert.alert('Lookup failed', errorMessage(e, 'Could not reach the food database. Try again.'), [
         { text: 'OK', onPress: resume },

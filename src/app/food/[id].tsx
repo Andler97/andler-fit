@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, IconButton, Ionicons, Ring, Screen, SelectSheet } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
-import { mealForNow } from '@/lib/dates';
+import { dayTitle, isISODate, mealForNow, todayLocalISO } from '@/lib/dates';
 import { MEALS, isMealType, mealLabel } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import {
@@ -28,8 +28,11 @@ import { colors, radius, space } from '@/lib/theme';
 const MEAL_OPTIONS = MEALS.map((m) => ({ key: m.key, label: m.label }));
 
 export default function FoodDetail() {
-  const params = useLocalSearchParams<{ id: string; meal?: string }>();
+  const params = useLocalSearchParams<{ id: string; meal?: string; date?: string }>();
   const id = String(params.id ?? '');
+  // The diary day being viewed (from add-food / scan); Track logs to it.
+  const today = todayLocalISO();
+  const day = isISODate(params.date) ? params.date : today;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
@@ -123,7 +126,7 @@ export default function FoodDetail() {
     if (!uid || !valid) return;
     setSaving(true);
     try {
-      await trackFood(uid, item, meal, option, quantity);
+      await trackFood(uid, item, meal, option, quantity, day);
       router.dismissTo('/(tabs)');
     } catch (e) {
       setSaving(false);
@@ -196,6 +199,12 @@ export default function FoodDetail() {
           <Text style={st.selectText}>{mealLabel(meal)}</Text>
           <Ionicons name="chevron-down" size={18} color={colors.muted} />
         </Pressable>
+        {day !== today ? (
+          <View style={st.dayRow}>
+            <Ionicons name="calendar-outline" size={15} color={colors.muted} />
+            <Text style={st.dayText}>Logging to {dayTitle(day, today)}</Text>
+          </View>
+        ) : null}
 
         <View style={st.kcalRow}>
           <Ionicons name="flame" size={20} color={colors.primary} />
@@ -267,6 +276,8 @@ const st = StyleSheet.create({
   // No flex here: the meal picker sits in a column, where flex: 1 squashes its height (flexBasis 0).
   select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   selectText: { fontSize: 17, color: colors.text, flex: 1, marginRight: space.xs },
+  dayRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.sm },
+  dayText: { fontSize: 14, color: colors.muted },
   kcalRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.lg },
   kcal: { fontSize: 22, fontWeight: '700', color: colors.text },
   grams: { fontSize: 15, color: colors.muted },

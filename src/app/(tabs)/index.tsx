@@ -2,35 +2,65 @@ import { useCallback, useRef, useState, type RefObject } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Card, IconButton, Ionicons, ProgressBar, Ring, Screen, SectionTitle, confirmAsync } from '@/components/kit';
+import {
+  Card,
+  DatePickerSheet,
+  IconButton,
+  Ionicons,
+  ProgressBar,
+  Ring,
+  Screen,
+  SectionTitle,
+  confirmAsync,
+} from '@/components/kit';
 import { useAuth } from '@/providers/auth';
-import { todayLocalISO } from '@/lib/dates';
+import { addDays, dayLabel, dayPhrase, dayTitle, todayLocalISO } from '@/lib/dates';
 import { MEALS, deleteEntry, loadDay, mealRange, sumEntries } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import { fmtNum } from '@/lib/food';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
 import { colors, space } from '@/lib/theme';
 
+/** How far the diary reaches: back to sign-up (at most a year), and a week ahead for planning. */
+const PAST_DAYS = 365;
+const FUTURE_DAYS = 7;
+
 export default function Today() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const router = useRouter();
   const uid = session?.user.id;
-  const [entries, setEntries] = useState<FoodLogEntry[]>([]);
+  const today = todayLocalISO();
+  const createdAt = profile?.created_at ?? session?.user.created_at;
+  const signUpDay = createdAt ? todayLocalISO(new Date(createdAt)) : null;
+  const minDay = signUpDay && signUpDay > addDays(today, -PAST_DAYS) ? signUpDay : addDays(today, -PAST_DAYS);
+  const maxDay = addDays(today, FUTURE_DAYS);
+  const [picked, setPicked] = useState(today);
+  // Derived, so the day stays in range when "today" rolls over or the profile loads.
+  const day = picked < minDay ? minDay : picked > maxDay ? maxDay : picked;
+  const [picker, setPicker] = useState(false);
+
+  // Entries are kept with the day they belong to, so another day's entries never show while one loads.
+  const [loaded, setLoaded] = useState<{ day: string; entries: FoodLogEntry[] } | null>(null);
+  const entries = loaded?.day === day ? loaded.entries : [];
   const [goal, setGoal] = useState<Goal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const request = useRef(0);
 
   const load = useCallback(async () => {
     if (!uid) return;
+    const id = ++request.current; // flipping days quickly: only the latest response counts
     try {
-      const day = await loadDay(uid, todayLocalISO());
-      setEntries(day.entries);
-      setGoal(day.goal);
+      const data = await loadDay(uid, day);
+      if (id !== request.current) return;
+      setLoaded({ day, entries: data.entries });
+      setGoal(data.goal);
       setError(null);
     } catch (e) {
+      if (id !== request.current) return;
       setError(errorMessage(e, 'Could not load your diary.'));
     }
-  }, [uid]);
+  }, [uid, day]);
 
   useFocusEffect(
     useCallback(() => {
@@ -43,7 +73,7 @@ export default function Today() {
 
   /** Confirms, then deletes. Resolves true when the entry was deleted. */
   const remove = async (entry: FoodLogEntry): Promise<boolean> => {
-    const ok = await confirmAsync('Delete entry?', `Remove ${entry.food_name} from today?`);
+    const ok = await confirmAsync('Delete entry?', `Remove ${entry.food_name} from ${dayPhrase(entry.logged_on)}?`);
     if (!ok) return false;
     try {
       await deleteEntry(entry.id);
@@ -51,15 +81,20 @@ export default function Today() {
       setError(errorMessage(e, 'Could not delete the entry.'));
       return false;
     }
-    setEntries((es) => es.filter((x) => x.id !== entry.id));
+    setLoaded((l) => l && { ...l, entries: l.entries.filter((x) => x.id !== entry.id) });
     load();
     return true;
+  };
+
+  const goTo = (next: string) => {
+    openRow.current = null; // the open row unmounts with the old day
+    setPicked(next);
   };
 
   const totals = sumEntries(entries);
   const target = goal?.daily_calorie_target ?? null;
   const remaining = target != null ? Math.round(target - totals.kcal) : null;
-  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+  const label = dayLabel(day, today);
 
   return (
     <Screen>
@@ -77,9 +112,34 @@ export default function Today() {
           />
         }
       >
-        <View style={st.header}>
-          <Text style={st.h1}>Today</Text>
-          <Text style={st.date}>{dateLabel}</Text>
+        <View style={st.dayNav}>
+          <IconButton
+            icon="chevron-back"
+            variant="plain"
+            label="Previous day"
+            onPress={() => goTo(addDays(day, -1))}
+            disabled={day <= minDay}
+          />
+          <Pressable
+            onPress={() => goTo(today)}
+            onLongPress={() => setPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel={dayTitle(day, today)}
+            accessibilityHint="Tap to go to today. Long-press to pick a date."
+            style={({ pressed }) => [st.dayButton, pressed && { opacity: 0.6 }]}
+          >
+            <Ionicons name="calendar-outline" size={18} color={colors.text} />
+            <Text style={st.dayText} numberOfLines={1}>
+              {`${label.rel}, ${label.date}`.toUpperCase()}
+            </Text>
+          </Pressable>
+          <IconButton
+            icon="chevron-forward"
+            variant="plain"
+            label="Next day"
+            onPress={() => goTo(addDays(day, 1))}
+            disabled={day >= maxDay}
+          />
         </View>
 
         {error ? <Text style={st.error}>{error}</Text> : null}
@@ -109,12 +169,15 @@ export default function Today() {
             label={m.label}
             entries={entries.filter((e) => e.meal_type === m.key)}
             dailyKcal={target}
-            onAdd={() => router.push({ pathname: '/add-food', params: { meal: m.key } })}
+            onAdd={() => router.push({ pathname: '/add-food', params: { meal: m.key, date: day } })}
             onDelete={remove}
             openRow={openRow}
           />
         ))}
       </ScrollView>
+      {picker ? (
+        <DatePickerSheet value={day} min={minDay} max={maxDay} onSelect={goTo} onClose={() => setPicker(false)} />
+      ) : null}
     </Screen>
   );
 }
@@ -281,9 +344,15 @@ function EntryRow({
 const DELETE_WIDTH = 88;
 
 const st = StyleSheet.create({
-  header: { paddingTop: space.md, paddingBottom: space.md },
-  h1: { fontSize: 28, fontWeight: '800', color: colors.text },
-  date: { fontSize: 14, color: colors.muted, marginTop: 2 },
+  dayNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+  },
+  dayButton: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 4 },
+  dayText: { fontSize: 16, fontWeight: '800', letterSpacing: 1.2, color: colors.text },
   error: { color: colors.danger, marginBottom: space.sm },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stat: { width: 70, alignItems: 'center' },

@@ -1,5 +1,4 @@
 import { supabase } from '@/lib/supabase';
-import { todayLocalISO } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import type { FoodRow, FoodSource, MealType, Portion } from '@/types/db';
 
@@ -199,12 +198,14 @@ export async function trackFood(
   meal: MealType,
   option: PortionOption,
   quantity: number,
+  /** The diary day being viewed ('YYYY-MM-DD', local), which may be another day than today. */
+  loggedOn: string,
 ): Promise<void> {
   const grams = gramsFor(option, quantity);
   const m = macrosFor(item, grams);
   const { error } = await supabase.from('food_log_entries').insert({
     user_id: uid,
-    logged_on: todayLocalISO(),
+    logged_on: loggedOn,
     meal_type: meal,
     food_id: item.foodId,
     food_name: item.brand ? `${item.name} (${item.brand})` : item.name,

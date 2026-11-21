@@ -13,7 +13,7 @@ import {
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { IconButton, Ionicons, Screen, SectionTitle } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
-import { mealForNow } from '@/lib/dates';
+import { dayTitle, isISODate, mealForNow, todayLocalISO } from '@/lib/dates';
 import { isMealType, mealLabel } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import {
@@ -61,8 +61,12 @@ function mergeResults(local: FoodItem[], remote: FoodItem[]): FoodItem[] {
 }
 
 export default function AddFood() {
-  const params = useLocalSearchParams<{ meal?: string }>();
+  const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = isMealType(params.meal) ? params.meal : mealForNow();
+  // The diary day being viewed; entries are logged to it, not necessarily today.
+  const today = todayLocalISO();
+  const day = isISODate(params.date) ? params.date : today;
+  const dayText = day !== today ? dayTitle(day, today) : null;
   const router = useRouter();
   const { session } = useAuth();
   const uid = session?.user.id;
@@ -154,7 +158,7 @@ export default function AddFood() {
   };
 
   const open = (item: FoodItem) =>
-    router.push({ pathname: '/food/[id]', params: { id: foodKey(item), meal } });
+    router.push({ pathname: '/food/[id]', params: { id: foodKey(item), meal, date: day } });
 
   const quickAdd = async (item: FoodItem) => {
     if (!uid) return;
@@ -167,7 +171,7 @@ export default function AddFood() {
     }
     try {
       setAdded((a) => ({ ...a, [key]: true }));
-      await trackFood(uid, item, meal, option, quantity);
+      await trackFood(uid, item, meal, option, quantity, day);
     } catch (e) {
       setAdded((a) => ({ ...a, [key]: false }));
       Alert.alert('Could not add', errorMessage(e));
@@ -202,7 +206,10 @@ export default function AddFood() {
     <Screen>
       <View style={st.header}>
         <IconButton icon="close" label="Close" onPress={() => router.back()} />
-        <Text style={st.title}>{mealLabel(meal)}</Text>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={st.title}>{mealLabel(meal)}</Text>
+          {dayText ? <Text style={st.subtitle}>{dayText}</Text> : null}
+        </View>
         <View style={{ width: 40 }} />
       </View>
 
@@ -230,7 +237,7 @@ export default function AddFood() {
           icon="barcode-outline"
           label="Scan a barcode"
           size={46}
-          onPress={() => router.push({ pathname: '/scan', params: { meal } })}
+          onPress={() => router.push({ pathname: '/scan', params: { meal, date: day } })}
         />
       </View>
 
@@ -326,6 +333,7 @@ function FoodRowView({
 const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
   title: { fontSize: 18, fontWeight: '800', color: colors.text },
+  subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   searchBox: {
     flex: 1,

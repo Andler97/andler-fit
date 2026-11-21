@@ -15,6 +15,7 @@ export interface Profile {
   activity_level: ActivityLevel;
   locale: string;
   onboarded_at: string | null;
+  created_at: string;
 }
 
 export interface Goal {

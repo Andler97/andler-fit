@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,6 +14,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { MONTHS, dayTitle, todayLocalISO } from '@/lib/dates';
 import { colors, radius, space } from '@/lib/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -243,6 +244,112 @@ export function SelectSheet({
   );
 }
 
+const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/**
+ * Bottom sheet with a month calendar (weeks start on Monday). Days outside `min`..`max` ('YYYY-MM-DD') are
+ * disabled. Mount it only while open: it starts on `value`'s month.
+ */
+export function DatePickerSheet({
+  value,
+  min,
+  max,
+  onSelect,
+  onClose,
+}: {
+  value: string;
+  min: string;
+  max: string;
+  onSelect: (iso: string) => void;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [month, setMonth] = useState(value.slice(0, 7)); // 'YYYY-MM'
+  const [y, m] = month.split('-').map(Number);
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const cells: (string | null)[] = [
+    ...Array.from({ length: lead }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`),
+  ];
+  while (cells.length % 7) cells.push(null);
+  const today = todayLocalISO();
+  const shift = (n: number) => setMonth(todayLocalISO(new Date(y, m - 1 + n, 1)).slice(0, 7));
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.sheetRoot}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Go to date</Text>
+            <IconButton icon="close" variant="plain" label="Close" onPress={onClose} />
+          </View>
+          <View style={styles.calNav}>
+            <IconButton
+              icon="chevron-back"
+              variant="plain"
+              label="Previous month"
+              onPress={() => shift(-1)}
+              disabled={month <= min.slice(0, 7)}
+            />
+            <Text style={styles.calMonth}>
+              {MONTHS[m - 1]} {y}
+            </Text>
+            <IconButton
+              icon="chevron-forward"
+              variant="plain"
+              label="Next month"
+              onPress={() => shift(1)}
+              disabled={month >= max.slice(0, 7)}
+            />
+          </View>
+          <View style={styles.calGrid}>
+            {WEEKDAY_INITIALS.map((d, i) => (
+              <Text key={`w${i}`} style={[styles.calCell, styles.calWeekday]}>
+                {d}
+              </Text>
+            ))}
+            {cells.map((iso, i) => {
+              if (!iso) return <View key={`e${i}`} style={styles.calCell} />;
+              const disabled = iso < min || iso > max;
+              const selected = iso === value;
+              return (
+                <View key={iso} style={styles.calCell}>
+                  <Pressable
+                    disabled={disabled}
+                    onPress={() => {
+                      onSelect(iso);
+                      onClose();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={dayTitle(iso, today)}
+                    accessibilityState={{ selected, disabled }}
+                    style={[
+                      styles.calDay,
+                      selected && { backgroundColor: colors.primary },
+                      iso === today && !selected && { borderWidth: 1, borderColor: colors.primary },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.calDayText,
+                        selected && { color: colors.white, fontWeight: '700' },
+                        disabled && { color: colors.muted, opacity: 0.45 },
+                      ]}
+                    >
+                      {Number(iso.slice(8))}
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 /** Yes/no confirmation that also works on web (RN-web's Alert is a no-op). */
 export function confirmAsync(title: string, message: string, confirmText = 'Delete'): Promise<boolean> {
   if (Platform.OS === 'web') {
@@ -273,6 +380,13 @@ const styles = StyleSheet.create({
   sheetTitle: { fontSize: 15, fontWeight: '800', letterSpacing: 1, color: colors.text, textTransform: 'uppercase' },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: space.sm, borderRadius: radius.md },
   optionText: { fontSize: 17, color: colors.text, flex: 1, marginRight: space.sm },
+  calNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
+  calMonth: { fontSize: 17, fontWeight: '700', color: colors.text },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingBottom: space.sm },
+  calCell: { width: '14.2857%', alignItems: 'center', paddingVertical: 3 },
+  calWeekday: { fontSize: 13, fontWeight: '600', color: colors.muted, textAlign: 'center', paddingVertical: space.xs },
+  calDay: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  calDayText: { fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg },
   btn: { height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   btnText: { fontSize: 16, fontWeight: '700' },
