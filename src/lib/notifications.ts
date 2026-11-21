@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { fastingTimes, parseHHMM, type Clock } from '@/lib/fasting';
 import type { FastingSettings } from '@/types/db';
 
 // Imported from the root layout so it is registered before any notification can arrive.
@@ -14,6 +15,7 @@ Notifications.setNotificationHandler({
 
 const FASTING_START_ID = 'fasting-window-start';
 const FASTING_END_ID = 'fasting-window-end';
+const FASTING_KETOSIS_ID = 'fasting-ketosis';
 const FASTING_CHANNEL_ID = 'fasting';
 
 export type ScheduleResult = 'scheduled' | 'disabled' | 'denied' | 'unsupported';
@@ -37,19 +39,11 @@ export async function ensureNotificationPermissions(): Promise<boolean> {
   return requested.granted;
 }
 
-/** Parses "H:MM"/"HH:MM"(:SS) into a valid 24h time, or null. */
-export function parseHHMM(value: string): { hour: number; minute: number } | null {
-  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value.trim());
-  if (!m) return null;
-  const hour = parseInt(m[1], 10);
-  const minute = parseInt(m[2], 10);
-  return hour < 24 && minute < 60 ? { hour, minute } : null;
-}
-
 export async function cancelFastingNotifications(): Promise<void> {
   if (Platform.OS === 'web') return;
   await Notifications.cancelScheduledNotificationAsync(FASTING_START_ID).catch(() => undefined);
   await Notifications.cancelScheduledNotificationAsync(FASTING_END_ID).catch(() => undefined);
+  await Notifications.cancelScheduledNotificationAsync(FASTING_KETOSIS_ID).catch(() => undefined);
 }
 
 export async function scheduleFastingNotifications(settings: FastingSettings): Promise<ScheduleResult> {
@@ -60,9 +54,8 @@ export async function scheduleFastingNotifications(settings: FastingSettings): P
   if (!start) throw new Error(`Invalid eating window start "${settings.eating_window_start}"`);
   if (!(await ensureNotificationPermissions())) return 'denied';
 
-  const endTotal = (start.hour * 60 + start.minute + settings.eating_window_minutes) % (24 * 60);
-  const end = { hour: Math.floor(endTotal / 60), minute: endTotal % 60 };
-  const daily = (t: { hour: number; minute: number }) => ({
+  const times = fastingTimes(start, settings.eating_window_minutes);
+  const daily = (t: Clock) => ({
     type: Notifications.SchedulableTriggerInputTypes.DAILY,
     hour: t.hour,
     minute: t.minute,
@@ -80,8 +73,19 @@ export async function scheduleFastingNotifications(settings: FastingSettings): P
     await Notifications.scheduleNotificationAsync({
       identifier: FASTING_END_ID,
       content: { title: 'Fasting starts now', body: 'Eating window closed. Fasting begins.' },
-      trigger: daily(end),
+      trigger: daily(times.eatingEnd),
     });
+    // Encouragement at the ~12 h mark of the fast; worded as approximate, not a medical claim.
+    if (times.ketosis) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: FASTING_KETOSIS_ID,
+        content: {
+          title: '🔥 Fat-burning mode 💪',
+          body: 'About 12 hours fasted — your body is shifting toward burning fat. Keep going!',
+        },
+        trigger: daily(times.ketosis),
+      });
+    }
   }
 
   if (__DEV__) {

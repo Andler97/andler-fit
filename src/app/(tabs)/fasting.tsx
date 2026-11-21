@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Button, Card, Pill, Screen } from '@/components/kit';
+import { Button, Card, Ionicons, Pill, Screen, type IconName } from '@/components/kit';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
-import { parseHHMM, scheduleFastingNotifications, type ScheduleResult } from '@/lib/notifications';
+import { fastingTimes, fmtClock, fmtDuration, parseHHMM } from '@/lib/fasting';
+import { scheduleFastingNotifications, type ScheduleResult } from '@/lib/notifications';
 import type { FastingProtocol, FastingSettings } from '@/types/db';
 import { colors, space } from '@/lib/theme';
 
@@ -112,13 +113,18 @@ export default function Fasting() {
         <TextInput value={start} onChangeText={setStart} placeholder="12:00" style={s.input} placeholderTextColor={colors.muted} />
         <Text style={[s.muted, { marginTop: 6 }]}>Window length: {Math.round(windowMinutes / 60)} h</Text>
 
+        {enabled ? <Timeline start={start} windowMinutes={windowMinutes} /> : null}
+
         <Card style={{ marginTop: space.md }}>
           <View style={s.rowBetween}>
             <Text style={s.label}>Notify when window opens</Text>
             <Switch value={notifyStart} onValueChange={setNotifyStart} />
           </View>
           <View style={[s.rowBetween, { marginTop: space.sm }]}>
-            <Text style={s.label}>Notify when fasting starts</Text>
+            <View style={{ flex: 1, marginRight: space.sm }}>
+              <Text style={s.label}>Notify when fasting starts</Text>
+              <Text style={[s.muted, { marginTop: 2 }]}>Plus a fat-burning check-in about 12 h in</Text>
+            </View>
             <Switch value={notifyEnd} onValueChange={setNotifyEnd} />
           </View>
         </Card>
@@ -130,8 +136,77 @@ export default function Fasting() {
   );
 }
 
+/** The daily cycle for the settings on screen (unsaved edits included): eat, fast, and the ~12 h checkpoint. */
+function Timeline({ start, windowMinutes }: { start: string; windowMinutes: number }) {
+  const startTime = parseHHMM(start);
+  if (!startTime) {
+    return (
+      <Card style={{ marginTop: space.md }}>
+        <Text style={s.muted}>Enter the start as HH:MM to see your daily windows.</Text>
+      </Card>
+    );
+  }
+  const t = fastingTimes(startTime, windowMinutes);
+  const steps: { icon: IconName; color: string; title: string; sub: string; time: string; label: string }[] = [
+    {
+      icon: 'restaurant',
+      color: colors.primary,
+      title: 'Eating window',
+      sub: fmtDuration(t.eatingMinutes),
+      time: `${fmtClock(t.eatingStart)} – ${fmtClock(t.eatingEnd)}`,
+      label: `from ${fmtClock(t.eatingStart)} to ${fmtClock(t.eatingEnd)}`,
+    },
+    {
+      icon: 'moon',
+      color: colors.muted,
+      title: 'Fasting window',
+      sub: fmtDuration(t.fastingMinutes),
+      time: `${fmtClock(t.eatingEnd)} → ${fmtClock(t.eatingStart)}`,
+      label: `from ${fmtClock(t.eatingEnd)} until ${fmtClock(t.eatingStart)} the next day`,
+    },
+  ];
+  if (t.ketosis) {
+    steps.push({
+      icon: 'flame',
+      color: colors.primary,
+      title: 'Ketosis checkpoint',
+      sub: 'About 12 h into your fast',
+      time: fmtClock(t.ketosis),
+      label: `at about ${fmtClock(t.ketosis)}`,
+    });
+  }
+  return (
+    <Card style={{ marginTop: space.md }}>
+      <Text style={[s.label, { marginBottom: space.sm }]}>Your day</Text>
+      {steps.map((step, i) => (
+        <View key={step.title} style={s.step} accessible accessibilityLabel={`${step.title}, ${step.label}`}>
+          <View style={s.rail}>
+            <View style={s.dot}>
+              <Ionicons name={step.icon} size={16} color={step.color} />
+            </View>
+            {i < steps.length - 1 ? <View style={s.line} /> : null}
+          </View>
+          <View style={s.stepBody}>
+            <View style={{ flex: 1, marginRight: space.sm }}>
+              <Text style={s.label}>{step.title}</Text>
+              <Text style={[s.muted, { marginTop: 2 }]}>{step.sub}</Text>
+            </View>
+            <Text style={s.time}>{step.time}</Text>
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 const s = StyleSheet.create({
   h1: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: space.md },
+  step: { flexDirection: 'row' },
+  rail: { width: 32, alignItems: 'center' },
+  dot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  line: { flex: 1, width: 2, minHeight: 12, backgroundColor: colors.border },
+  stepBody: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', marginLeft: space.sm, paddingTop: 6, paddingBottom: space.md },
+  time: { fontSize: 15, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   label: { fontSize: 15, fontWeight: '600', color: colors.text },
   muted: { fontSize: 13, color: colors.muted },
   row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginBottom: 8 },
