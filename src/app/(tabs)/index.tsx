@@ -68,8 +68,21 @@ export default function Today() {
     }, [load]),
   );
 
-  // The one entry row whose Delete action is showing; opening another row closes it.
-  const openRow = useRef<SwipeableMethods | null>(null);
+  const swipes = useRef<SwipeTracker>({ open: null, at: 0 });
+
+  /**
+   * A tap on a meal card, its + or one of its entries. The release of a swipe isn't a tap (it lands on the card
+   * once the row is open, and web sends a click anyway), and while a Delete is showing a tap just hides it.
+   */
+  const pressMeal = (meal: MealType) => {
+    const s = swipes.current;
+    if (Date.now() - s.at < SWIPE_RELEASE_MS) return;
+    if (s.open) {
+      s.open.close();
+      return;
+    }
+    router.push({ pathname: '/add-food', params: { meal, date: day } });
+  };
 
   /** Confirms, then deletes. Resolves true when the entry was deleted. */
   const remove = async (entry: FoodLogEntry): Promise<boolean> => {
@@ -87,7 +100,7 @@ export default function Today() {
   };
 
   const goTo = (next: string) => {
-    openRow.current = null; // the open row unmounts with the old day
+    swipes.current.open = null; // the open row unmounts with the old day
     setPicked(next);
   };
 
@@ -169,9 +182,9 @@ export default function Today() {
             label={m.label}
             entries={entries.filter((e) => e.meal_type === m.key)}
             dailyKcal={target}
-            onAdd={() => router.push({ pathname: '/add-food', params: { meal: m.key, date: day } })}
+            onAdd={() => pressMeal(m.key)}
             onDelete={remove}
-            openRow={openRow}
+            swipes={swipes}
           />
         ))}
       </ScrollView>
@@ -226,7 +239,7 @@ function MealCard({
   dailyKcal,
   onAdd,
   onDelete,
-  openRow,
+  swipes,
 }: {
   meal: MealType;
   label: string;
@@ -234,7 +247,7 @@ function MealCard({
   dailyKcal: number | null;
   onAdd: () => void;
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
-  openRow: RefObject<SwipeableMethods | null>;
+  swipes: RefObject<SwipeTracker>;
 }) {
   const kcal = Math.round(sumEntries(entries).kcal);
   const range = dailyKcal ? mealRange(dailyKcal, meal) : null;
@@ -266,7 +279,7 @@ function MealCard({
       {entries.length > 0 ? (
         <View style={st.entries}>
           {entries.map((e) => (
-            <EntryRow key={e.id} entry={e} onPress={onAdd} onDelete={onDelete} openRow={openRow} />
+            <EntryRow key={e.id} entry={e} onPress={onAdd} onDelete={onDelete} swipes={swipes} />
           ))}
         </View>
       ) : null}
@@ -275,23 +288,31 @@ function MealCard({
   );
 }
 
+/** Diary-wide swipe state: the one row showing Delete (opening another closes it) and the last swipe's time. */
+type SwipeTracker = { open: SwipeableMethods | null; at: number };
+/** A press this soon after swipe activity is the swipe's release, not a tap. */
+const SWIPE_RELEASE_MS = 500;
+
 /** A diary entry: swipe left to reveal a red Delete; long-press (or the screen-reader action) also deletes. */
 function EntryRow({
   entry,
   onPress,
   onDelete,
-  openRow,
+  swipes,
 }: {
   entry: FoodLogEntry;
   onPress: () => void;
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
-  openRow: RefObject<SwipeableMethods | null>;
+  swipes: RefObject<SwipeTracker>;
 }) {
   const swipe = useRef<SwipeableMethods | null>(null);
+  const mark = () => {
+    swipes.current.at = Date.now();
+  };
   const del = async () => {
     const deleted = await onDelete(entry);
     if (deleted) {
-      if (openRow.current === swipe.current) openRow.current = null;
+      if (swipes.current.open === swipe.current) swipes.current.open = null;
     } else {
       swipe.current?.close();
     }
@@ -302,12 +323,17 @@ function EntryRow({
       overshootRight={false}
       rightThreshold={DELETE_WIDTH / 2}
       containerStyle={st.swipe}
+      onSwipeableOpenStartDrag={mark}
+      onSwipeableCloseStartDrag={mark}
+      onSwipeableWillClose={mark}
       onSwipeableWillOpen={() => {
-        if (openRow.current && openRow.current !== swipe.current) openRow.current.close();
-        openRow.current = swipe.current;
+        mark();
+        const s = swipes.current;
+        if (s.open && s.open !== swipe.current) s.open.close();
+        s.open = swipe.current;
       }}
       onSwipeableClose={() => {
-        if (openRow.current === swipe.current) openRow.current = null;
+        if (swipes.current.open === swipe.current) swipes.current.open = null;
       }}
       renderRightActions={() => (
         <Pressable
@@ -323,7 +349,7 @@ function EntryRow({
     >
       <Pressable
         onPress={onPress}
-        onLongPress={del}
+        onLongPress={() => Date.now() - swipes.current.at >= SWIPE_RELEASE_MS && del()}
         accessibilityHint="Swipe left or long-press to delete"
         accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
         onAccessibilityAction={(ev) => ev.nativeEvent.actionName === 'delete' && del()}
