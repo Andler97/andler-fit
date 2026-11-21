@@ -47,8 +47,11 @@ Chatbot · AI voice assistant ("Jarvis") · Android build · iOS build.
 **Design** is owned on the Azi Checklist and **not decided yet**: colors (red and grey?), fonts, misc. elements;
 an interactive buffed chibi biker mascot; interface arrangement (element positions, amount and size of text);
 exercise illustrations/animations. **Owner, 2026-11-20:** where a color has to be picked, use **red and gray**
-(not Lifesum's green); `theme.ts` now has a red primary, neutral grays and red/gray macro tokens
-(`carbs`/`protein`/`fat`). The app icon and splash (blue `#208AEF`) are still Expo template placeholders. Build UI
+(not Lifesum's green). **Owner, 2026-11-21: dark theme.** `theme.ts` holds the owner's dark palette (bg `#000000`,
+card `#1C1C1E`, border `#2C2C2E`, text `#FAFAFA`, muted `#8E8E93`, primary/danger `#FF453A`, macros
+carbs/protein/fat = `#8E8E93`/`#FF453A`/`#636366`); the app is dark-only (`userInterfaceStyle: "dark"`, light
+status bar, a navigation theme built from the tokens in the root layout). Bottom sheets use `card`, one step above
+the page. The app icon and splash (blue `#208AEF`) are still Expo template placeholders. Build UI
 on the tokens in `src/lib/theme.ts` so the palette can be swapped later, and don't introduce a visual direction
 of your own. Lifesum screenshots are the owner's reference for food-logging layout; the board's "Nutritional
 information" panel was explicitly left out for now.
@@ -71,15 +74,22 @@ export + delete as a P1 chore before any public launch.
 | Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ❌ protein override |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
 | Food search + scan | ✅ web, signed in (2026-11-21): live search while typing, Search → USDA with a generic food first ("Egg": Small…Jumbo, Medium default), Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
-| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); long-press an entry to delete |
+| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); swipe an entry left for a red Delete (long-press still works) |
+| Diary days | ✅ web (2026-11-21), not yet on iPhone: ‹ TODAY, 21 NOV › header (Yesterday/Tomorrow/weekday), tap the date → today, long-press → month calendar; range sign-up day (max 365 d back) … today + 7, arrows disable at the bounds. The viewed day rides as a `date` param through add-food → scan / food detail → `trackFood(…, loggedOn)` (row checked: logging on "tomorrow" wrote `logged_on` = tomorrow) |
 | Weight log + trend | ❌ table exists, no UI |
-| Fasting | ⚠️ presets only (no custom); save → local notifications not verified on any device; `fasting_logs` unused |
+| Fasting | ⚠️ presets only (no custom). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h) ✅ web, live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
+| Dark theme | ✅ web (2026-11-21): diary, add-food, food detail + sheets, fasting, profile, edit goal (same form as onboarding). Not seen: sign-in (needs signing out), scan (no camera on web), anything on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
 | GDPR export/delete | ❌ not started |
 
 **Known issues**
-- Diary entries can only be deleted (long-press, with a confirm), not edited.
-- Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them.
+- Diary entries can only be deleted (swipe left or long-press, with a confirm), not edited.
+- Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them. The fasting
+  settings load also overwrites anything toggled before it returns.
+- Contrast: white on `primary` (`#FF453A`) is 3.4:1, under WCAG AA's 4.5:1 for normal text (Track/Save/Sign out
+  labels, active pills, the Delete action); `primaryDark` would give 5.0:1. Fat (`#636366`) on a card is 2.8:1.
+  Everything else is ≥ 5:1. Owner's palette, kept as given.
+- On web only, an "on" `Switch` thumb is RN-web's teal (`activeThumbColor`, not in RN's types); iOS shows white.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
   portions, so those results offer Grams only. OFF barcode products get "Serving (x g)".
 - OFF text results are crowd-sourced. Ones with no energy value are hidden from Packaged search (owner,
@@ -92,7 +102,11 @@ export + delete as a P1 chore before any public launch.
   card is a role-less, `accessible={false}` Pressable around the labelled + button).
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
   restart it with `--clear`.
-- `app.json` has `userInterfaceStyle: automatic` but the theme is light-only; dark mode is untested.
+- Web SSR can run Metro out of heap (4 GB) when several page loads arrive during the first bundle. Start web with
+  `NODE_OPTIONS=--max-old-space-size=8192` and load one page until the first bundle is done.
+- Diary swipes: once a row is open its content ignores touches, so a swipe's release (and web's trailing click)
+  lands on the meal card. Every card/+/entry tap goes through `pressMeal`, which ignores presses within 500 ms of
+  swipe activity and, while a Delete is showing, only closes it. Keep new tap targets in the card on that path.
 - The Apple button shows on iOS and fails in Expo Go.
 
 ## Stack
@@ -160,6 +174,8 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 ## Native gotchas
 - Android 13+ shows the notification permission prompt only after a channel exists: create the `fasting` channel before `requestPermissionsAsync` and schedule on it (`src/lib/notifications.ts`).
 - `CameraView.onBarcodeScanned` fires many times per second; gate it with a ref, not state (`src/app/scan.tsx`).
+- Gesture handler 3 has no legacy `Swipeable`: use `react-native-gesture-handler/ReanimatedSwipeable` (in Expo Go
+  with Reanimated 4). The root layout wraps the app in `GestureHandlerRootView`; keep it outermost.
 - Fasting reminders are scheduled on **Save**, not on toggle. Remote push (tips) doesn't work in Expo Go; it needs a dev build with push credentials (iOS: APNs → Apple Developer account).
 - Fast Refresh after editing provider/client modules can log a bogus `useAuth must be used within an AuthProvider` on web; reload before treating it as a bug.
 
@@ -173,7 +189,9 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - An upsert's `onConflict` columns need a **non-partial** unique index: Postgres can't pick a partial index as the
   arbiter unless the statement repeats its predicate, which PostgREST doesn't (`42P10`). That's why 0004 replaced
   `foods_source_external_uniq`.
-- `food_log_entries.logged_on` is the **local** date (`todayLocalISO`); `weight_logs.logged_on` defaults to the UTC date, so always set it from the client (`saveGoal` does).
+- `food_log_entries.logged_on` is the **local** date of the diary day being viewed (not always today):
+  `trackFood` takes it, and screens pass it on as a `date` route param ('YYYY-MM-DD', checked with `isISODate`).
+  `weight_logs.logged_on` defaults to the UTC date, so always set it from the client (`saveGoal` does).
 - Goals keep history: saving retires the active row and inserts a new one (one active per user via a unique partial index), restoring the old row if the insert fails. `src/lib/goals.ts` owns this; onboarding and edit both go through it. A weigh-in is logged only when the weight changed.
 - Macro math lives in `src/lib/nutrition.ts` (Mifflin-St Jeor BMR × activity; lose/gain at 0.5 kg/week, recomp at maintenance; kcal floor 1500 male / 1200 otherwise; protein 1.8 / 2.2 / 2.0 g/kg for lose / gain / recomp).
 - After schema changes, run the Supabase security advisors and keep them at zero.
@@ -196,8 +214,10 @@ src/app/            expo-router routes: (auth), (onboarding), (tabs), add-food.t
                     edit-goal.tsx, _layout.tsx (redirect gate; registers the modals)
 src/providers/      auth.tsx (session + social sign-in)
 src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions/macros/track/favorites),
-                    diary (meals, ranges, day load), errors, notifications, dates, theme
-src/components/     kit.tsx (Screen/Button/Card/Pill/IconButton/Ring/ProgressBar/SelectSheet/confirmAsync),
+                    diary (meals, ranges, day load), fasting (HH:MM parsing, window/ketosis times), errors,
+                    notifications, dates (local ISO days, relative day labels), theme
+src/components/     kit.tsx (Screen/Button/Card/Pill/IconButton/Ring/ProgressBar/SelectSheet/DatePickerSheet/
+                    confirmAsync),
                     goal-form.tsx (onboarding + edit goal)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
