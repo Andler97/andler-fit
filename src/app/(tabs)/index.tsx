@@ -116,6 +116,7 @@ export default function Today() {
         contentContainerStyle={{ paddingBottom: space.xl }}
         refreshControl={
           <RefreshControl
+            tintColor={colors.muted}
             refreshing={refreshing}
             onRefresh={async () => {
               setRefreshing(true);

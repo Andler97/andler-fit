@@ -1,12 +1,27 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, useRouter, useSegments, type Theme } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { colors } from '@/lib/theme';
 // Registers the foreground notification handler at startup.
 import '@/lib/notifications';
+
+// Navigation chrome (tab bar, screen and modal backgrounds) from the theme tokens, so nothing flashes white.
+const navTheme: Theme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: colors.primary,
+    background: colors.bg,
+    card: colors.bg,
+    text: colors.text,
+    border: colors.border,
+    notification: colors.primary,
+  },
+};
 
 function InitialLayout() {
   const { session, profile, loading } = useAuth();
@@ -48,11 +63,14 @@ function InitialLayout() {
 export default function RootLayout() {
   // Gesture handler (swipe-to-delete in the diary) needs its root view above every gesture.
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
-        <AuthProvider>
-          <InitialLayout />
-        </AuthProvider>
+        <ThemeProvider value={navTheme}>
+          <StatusBar style="light" />
+          <AuthProvider>
+            <InitialLayout />
+          </AuthProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

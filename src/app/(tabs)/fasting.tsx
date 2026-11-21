@@ -15,6 +15,13 @@ const SAVED_MESSAGE: Record<ScheduleResult, string> = {
   unsupported: 'Settings saved. Reminders only work in the mobile app.',
 };
 
+// Same switch look as add-food (red on, gray off) instead of the platform default green.
+const SWITCH_COLORS = {
+  trackColor: { true: colors.primary, false: colors.border },
+  thumbColor: colors.white,
+  ios_backgroundColor: colors.border,
+};
+
 const PROTOCOLS: { key: FastingProtocol; label: string; minutes: number }[] = [
   { key: '16_8', label: '16:8', minutes: 8 * 60 },
   { key: '18_6', label: '18:6', minutes: 6 * 60 },
@@ -90,7 +97,7 @@ export default function Fasting() {
         <Card style={{ marginBottom: space.md }}>
           <View style={s.rowBetween}>
             <Text style={s.label}>Enabled</Text>
-            <Switch value={enabled} onValueChange={setEnabled} />
+            <Switch value={enabled} onValueChange={setEnabled} {...SWITCH_COLORS} />
           </View>
         </Card>
 
@@ -118,14 +125,14 @@ export default function Fasting() {
         <Card style={{ marginTop: space.md }}>
           <View style={s.rowBetween}>
             <Text style={s.label}>Notify when window opens</Text>
-            <Switch value={notifyStart} onValueChange={setNotifyStart} />
+            <Switch value={notifyStart} onValueChange={setNotifyStart} {...SWITCH_COLORS} />
           </View>
           <View style={[s.rowBetween, { marginTop: space.sm }]}>
             <View style={{ flex: 1, marginRight: space.sm }}>
               <Text style={s.label}>Notify when fasting starts</Text>
               <Text style={[s.muted, { marginTop: 2 }]}>Plus a fat-burning check-in about 12 h in</Text>
             </View>
-            <Switch value={notifyEnd} onValueChange={setNotifyEnd} />
+            <Switch value={notifyEnd} onValueChange={setNotifyEnd} {...SWITCH_COLORS} />
           </View>
         </Card>
 

@@ -28,7 +28,8 @@ export function Screen({ children, style }: { children: ReactNode; style?: ViewS
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dark';
+/** `light` is white with dark text (e.g. Sign in with Apple on a dark background, per Apple's guidelines). */
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'dark' | 'light';
 export function Button({
   title,
   onPress,
@@ -49,8 +50,10 @@ export function Button({
         ? colors.danger
         : variant === 'dark'
           ? colors.black
-          : colors.card;
-  const fg = variant === 'secondary' ? colors.text : colors.white;
+          : variant === 'light'
+            ? colors.white
+            : colors.card;
+  const fg = variant === 'secondary' ? colors.text : variant === 'light' ? colors.black : colors.white;
   const isDisabled = disabled || loading;
   return (
     <Pressable
@@ -224,7 +227,7 @@ export function SelectSheet({
                     onSelect(o.key);
                     onClose();
                   }}
-                  style={[styles.option, active && { backgroundColor: colors.card }]}
+                  style={[styles.option, active && { backgroundColor: colors.border }]}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: active }}
                 >
@@ -375,7 +378,8 @@ const styles = StyleSheet.create({
   barTrack: { height: 6, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
   barFill: { height: 6, borderRadius: radius.pill },
   sheetRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: space.md, paddingTop: space.sm },
+  // Sheets sit one step above the page (like iOS's elevated dark surfaces) so their edge shows on the overlay.
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: space.md, paddingTop: space.sm },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.sm, marginBottom: space.xs },
   sheetTitle: { fontSize: 15, fontWeight: '800', letterSpacing: 1, color: colors.text, textTransform: 'uppercase' },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: space.sm, borderRadius: radius.md },

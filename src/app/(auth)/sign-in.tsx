@@ -31,7 +31,7 @@ export default function SignIn() {
       </View>
       {Platform.OS === 'ios' && (
         <View style={{ marginBottom: space.md }}>
-          <Button title="Continue with Apple" variant="dark" loading={busy} onPress={() => run(signInWithApple)} />
+          <Button title="Continue with Apple" variant="light" loading={busy} onPress={() => run(signInWithApple)} />
         </View>
       )}
       <Button title="Continue with Google" variant="secondary" loading={busy} onPress={() => run(signInWithGoogle)} />
