@@ -326,7 +326,7 @@
       "foodId": "19f94b62-bfa9-436e-b854-1c1639bea51a",
       "source": "custom",
       "externalId": "meal-plan:sirene",
-      "name": "Sirene (white brine cheese)",
+      "name": "White brine cheese",
       "generic": true,
       "per100g": {
         "kcal": 260,
@@ -345,7 +345,7 @@
       "foodId": "07690d03-41c3-49c2-a040-87799c3bffa7",
       "source": "custom",
       "externalId": "meal-plan:kashkaval",
-      "name": "Kashkaval (yellow cheese)",
+      "name": "Yellow cheese",
       "generic": true,
       "per100g": {
         "kcal": 360,

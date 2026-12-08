@@ -80,7 +80,7 @@ export + delete as a P1 chore before any public launch.
 | Diary days | ✅ web (2026-11-21), not yet on iPhone: ‹ TODAY, 21 NOV › header (Yesterday/Tomorrow/weekday), tap the date → today, long-press → month calendar; range sign-up day (max 365 d back) … today + 7, arrows disable at the bounds. The viewed day rides as a `date` param through add-food → scan / food detail → `trackFood(…, loggedOn)` (row checked: logging on "tomorrow" wrote `logged_on` = tomorrow) |
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h) ✅ web, live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
-| Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Weight loss / omnivore only (W1); other categories and vegetarian say "Coming soon". The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
+| Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Weight loss / omnivore only (W1); other categories and vegetarian say "Coming soon". The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
 | Dark theme | ✅ web (2026-11-21): diary, add-food, food detail + sheets, fasting, profile, edit goal (same form as onboarding). Not seen: sign-in (needs signing out), scan (no camera on web), anything on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
 | GDPR export/delete | ❌ not started |
@@ -115,6 +115,9 @@ export + delete as a P1 chore before any public launch.
   "Coming soon" instead of offering the quiz (`baselineFits`). Heavier weight-loss users need a second baseline.
 - Rules-fallback plans keep W1's dish names with the swapped food's name put in ("Trout chili"), which can read
   oddly; the AI path renames dishes itself.
+- Meal plans turn users away too easily (owner, 2026-12-08; to be tackled in its own session). After a few
+  dislikes, the rules fallback can fail validation (the owner's runs: a day > 5 % off 2,005 kcal, fat at 18–20 %
+  against the 20–35 % rule), and every target without a baseline gets "Coming soon".
 - The shopping list sums the plan's grams in the state the plan uses: rice and potatoes cooked, pasta and oats
   dry, meat and fish raw (the screen says so).
 
@@ -191,7 +194,8 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 ## Database
 - Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
   `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`, `0007_meal_plans`,
-  `0008_rls_initplan_fk_indexes`, `0009_seed_w1`, `0010_seed_meal_plan_foods`). Apply in order.
+  `0008_rls_initplan_fk_indexes`, `0009_seed_w1`, `0010_seed_meal_plan_foods`, `0011_meal_plan_quiz_names`,
+  `0012_user_plan_dish_names`). Apply in order.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
 - `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
   through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
@@ -242,6 +246,11 @@ How it's built (2026-12-08):
 - **Tables** (0007): `meal_plan_foods` and approved `meal_plan_baselines` are public read, written only by
   migrations; `meal_plan_quiz`, `user_meal_plans` (one active per user) and `meal_plan_runs` are own-row read,
   written only by the function.
+- **Food names (owner, 2026-12-08, 0011)**: `name_en` is English only, no Bulgarian words ("Yellow cheese", not
+  "Kashkaval"); Bulgarian lives in `name_bg` and the plans' `bg` fields for later i18n. Plans and the shopping
+  list show `name_en`, whose notes say how grams are measured ("White rice (cooked)"). The quiz shows `quiz_en`, a
+  general name ("White rice", "Eggs", fruit and other countable foods in the plural); `in_quiz = false` keeps a
+  food out of the quiz but in plans (protein bars). New approved foods need all three names.
 - **App**: `(tabs)/meal-plans.tsx` (states, plan view, Log meal), `meal-quiz.tsx` and `shopping-list.tsx`
   (modals), data in `src/lib/meal-plans.ts`. The tab rescales on open when the goal targets changed; a changed
   category asks for a retake. Log meal goes through `logEntryRow` (Grams, approved names) on the plan day's

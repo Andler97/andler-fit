@@ -123,7 +123,7 @@
           "meal": "snack",
           "ref": "S1",
           "name": {
-            "en": "Rice cakes with skyr, tomato and sirene",
+            "en": "Rice cakes with skyr, tomato and white brine cheese",
             "bg": "Оризови кексчета със скир"
           },
           "items": [
@@ -364,7 +364,7 @@
           "meal": "breakfast",
           "ref": "B3",
           "name": {
-            "en": "Omelette with spinach, mushrooms and sirene",
+            "en": "Omelette with spinach, mushrooms and white brine cheese",
             "bg": "Омлет със спанак, гъби и сирене"
           },
           "items": [
@@ -898,7 +898,7 @@
           "meal": "snack",
           "ref": "S6",
           "name": {
-            "en": "Rusks with skyr, tomato and sirene",
+            "en": "Rusks with skyr, tomato and white brine cheese",
             "bg": "Сухари със скир и домат"
           },
           "items": [

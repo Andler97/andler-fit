@@ -21,7 +21,7 @@ to it: omnivore ✅, vegetarian ✅, lactose-free and allergen-free plans not ye
 | `food-map.json` | W1's food keys mapped to real `foods` rows (USDA SR Legacy, or hand-set generics USDA lacks) |
 | `w1-plan.mjs` | W1 resolved to those rows (mixed veg split, overrides applied); shared by the two scripts below |
 | `build-w1-seed.mjs` | Re-checks W1 with the real per-100 g values; `--write` writes migration `0009_seed_w1.sql` |
-| `approved-foods.json` | The approved food list (owner, 2026-12-08): role, gram bounds and step, piece size, shopping group, tags |
+| `approved-foods.json` | The approved food list (owner, 2026-12-08): English name (no Bulgarian words), Bulgarian name, quiz name (`quizEn`) and whether the quiz lists it (`inQuiz`), role, gram bounds and step, piece size, shopping group, tags |
 | `build-approved-seed.mjs` | Builds `0010_seed_meal_plan_foods.sql` from `approved-foods.json` (`--write`); skips `pending` foods |
 | `scale-w1.mts` | Scales W1 to the calibration people with the app's own scaling and validation (`node docs/meal-plans/scale-w1.mts`, `--category`, `--person N --detail`) |
 
@@ -31,7 +31,7 @@ to it: omnivore ✅, vegetarian ✅, lactose-free and allergen-free plans not ye
 |---|---|
 | `supabase/functions/_shared/meal-plan-core.ts` | Goal → category, meal shares, food rules, scaling, validation, rule swaps, dish renaming. Shared by the app and the function |
 | `supabase/functions/meal-plan/` | Edge function: `generate` (quiz → Claude swaps → scale → validate → retry once → rules fallback) and `rescale`; `prompt.ts` holds the system prompt and the answer schema |
-| `supabase/migrations/0007`–`0010` | Tables (approved foods, baselines, quiz, user plans, runs), RLS and FK indexes, the W1 seed, the approved-food seed |
+| `supabase/migrations/0007`–`0012` | Tables (approved foods, baselines, quiz, user plans, runs), RLS and FK indexes, the W1 seed, the approved-food seed; 0011 adds quiz names (`quiz_en`, `in_quiz`) and drops the Bulgarian words from English names, 0012 renames those dishes in saved plans |
 | `src/lib/meal-plans.ts` | Loading, generate/rescale calls, amounts and notes, Log meal, shopping list, device ticks |
 | `src/app/(tabs)/meal-plans.tsx` | The tab: pop-up, "coming soon" states, plan view, Log meal |
 | `src/app/meal-quiz.tsx`, `src/app/shopping-list.tsx` | The quiz and the weekly shopping list (modals) |
@@ -60,7 +60,8 @@ Baselines are written **with the owner, in chat** (owner, 2026-12-08), then seed
 1. Read `method.md`, then the category's section in `categories.md`, then W1 as the worked example.
 2. Pick the calorie level from the calibration table in `categories.md`.
 3. Write the plan as JSON in the W1 shape. Any food not in `food-values.json` gets added there first,
-   with its state (raw, cooked, dry) and role.
+   with its state (raw, cooked, dry) and role. A new approved food also needs an English name with no
+   Bulgarian words, its Bulgarian name, and a general quiz name (no state notes, plural for countable foods).
 4. Run `node docs/meal-plans/check-plan.mjs <plan.json> --kcal <target> --protein <target>` and adjust
    portions until every day passes. Quote only numbers the checker printed.
 5. Add a `.md` beside the JSON (brief, week table, days, what changed and why), like W1's.
@@ -90,6 +91,11 @@ Baselines are written **with the owner, in chat** (owner, 2026-12-08), then seed
 - **2026-12-08** "Approve as drafted": the approved food list (`approved-foods.json`), the disclaimer wording,
   the quiz's food groups (oily fish for omnivores, vegetables, fruit, legumes, whole grains, dairy, nuts and
   seeds; each Rarely / Weekly / Often), and "coming soon" for targets the baseline can't reach.
+- **2026-12-08** The quiz names foods in general terms: no "(cooked)" or other state notes, "Eggs", every fruit
+  in the plural (other countable foods too, for one style: Tomatoes, Rice cakes). Protein bars stay in plans but
+  not in the quiz. Plans and the shopping list keep the exact names, which say how grams are measured.
+- **2026-12-08** English names carry no Bulgarian words (Kashkaval → Yellow cheese, Sirene → White brine
+  cheese), in the app and in these files; the Bulgarian names stay in `nameBg` / the `bg` fields for later.
 - Owner's food rules from W1 (avoid list, label checks): `method.md` §6.
 
 ## Open decisions
@@ -100,6 +106,9 @@ Baselines are written **with the owner, in chat** (owner, 2026-12-08), then seed
    until the owner confirms).
 5. Foods still `pending` in `approved-foods.json` (turkey breast, lean beef 90/10, bulgur): seed them once a
    USDA lookup works.
+6. Plans turn users away too easily (owner, 2026-12-08; to be tackled in its own session): a few disliked foods
+   can make the plan fail validation, and any target without a baseline (other categories, weight loss above
+   ~2,100 kcal, vegetarian) gets "Coming soon".
 3. Whether to also block plans for users whose profile age is under 18 (no new data needed).
 4. Lactose-free and allergen-free plans, and allergies in the quiz: later, after GDPR consent and
    export/delete exist.

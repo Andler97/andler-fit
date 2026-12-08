@@ -17,7 +17,7 @@ Numbers below are printed by `check-plan.mjs` from `food-values.json`.
 ## Shopping list it was built from (owner's, translated)
 
 - **Breakfast:** skyr; strained yogurt / Greek yogurt; oats; eggs; avocado; fruit (blueberries, kiwi,
-  raspberries, bananas or other favourites); mozzarella / parmesan / sirene / kashkaval.
+  raspberries, bananas or other favourites); mozzarella / parmesan / white brine cheese / yellow cheese.
 - **Lunch and dinner:** vegetables (spinach, lettuce and other leafy greens, red/green peppers, broccoli,
   cabbage, beets, onion, carrots, tomatoes, cucumbers, mushrooms); chicken breast; lean fish (pangasius,
   hake, sea bream, mussels, shrimp); oily omega-3 fish (mackerel, sea bass, trout, salmon); white/basmati
@@ -33,12 +33,12 @@ Numbers below are printed by `check-plan.mjs` from `food-values.json`.
 
 | Day | Breakfast | Lunch (chicken) | Snack | Dinner (fish) | kcal | Protein |
 |---|---|---|---|---|---:|---:|
-| Monday | Eggs with avocado and vegetables | Chicken breast with onion and garlic, salad, rice | Rice cakes with skyr, tomato and sirene | Hake with lemon and broccoli | 1,411 | 132 g |
+| Monday | Eggs with avocado and vegetables | Chicken breast with onion and garlic, salad, rice | Rice cakes with skyr, tomato and white brine cheese | Hake with lemon and broccoli | 1,411 | 132 g |
 | Tuesday | Oat bowl with blueberries and kiwi | Tortilla with chicken and beans | Almonds and kiwi | Oven salmon with beet salad | 1,639 | 117 g |
-| Wednesday | Omelette with spinach, mushrooms and sirene | Pasta with chicken, mushrooms and basil | Rye bread with skyr and smoked salmon | Shrimp with garlic and lemon | 1,571 | 141 g |
+| Wednesday | Omelette with spinach, mushrooms and white brine cheese | Pasta with chicken, mushrooms and basil | Rye bread with skyr and smoked salmon | Shrimp with garlic and lemon | 1,571 | 141 g |
 | Thursday | Skyr parfait with raspberries and almonds | Chicken stir-fry with cabbage and carrots | Protein bar | Oven mackerel with green salad | 1,480 | 126 g |
 | Friday | Eggs with mozzarella and tomatoes | Big chicken salad | Skyr with raspberries and dark chocolate | Oven sea bream | 1,539 | 157 g |
-| Saturday | Scrambled eggs with smoked salmon | Chicken chili with red beans | Rusks with skyr, tomato and sirene | Pangasius with roasted vegetables | 1,436 | 140 g |
+| Saturday | Scrambled eggs with smoked salmon | Chicken chili with red beans | Rusks with skyr, tomato and white brine cheese | Pangasius with roasted vegetables | 1,436 | 140 g |
 | Sunday | Oat bowl with raspberries and kiwi | Chicken with potatoes and broccoli | Cashews and dark chocolate | Oven sea bass with broccoli | 1,404 | 113 g |
 | **Average** | | | | | **1,497** | **132 g** |
 
@@ -52,7 +52,7 @@ Average macros: 132 g protein, 135 g carbs, 44 g fat (26 % of kcal from fat). Da
 |---|---|---|---:|---:|
 | Breakfast | Eggs with avocado and vegetables | 165 g eggs (3 eggs, fried, scrambled or boiled); 60 g avocado (½ small avocado); 120 g vegetables (1 red pepper + a handful of spinach); 100 g skyr | 429 | 35 |
 | Lunch | Chicken breast with onion and garlic, salad, rice | 150 g chicken breast (slow-fried with onion, garlic, spices); 5 g butter (1 tsp); 250 g vegetables (lettuce, tomato, cucumber, onion); 120 g cooked rice | 427 | 42 |
-| Snack | Rice cakes with skyr, tomato and sirene | 18 g rice cake (2 rice cakes); 80 g skyr; 80 g vegetables (tomato slices); 20 g sirene | 195 | 15 |
+| Snack | Rice cakes with skyr, tomato and white brine cheese | 18 g rice cake (2 rice cakes); 80 g skyr; 80 g vegetables (tomato slices); 20 g white brine cheese | 195 | 15 |
 | Dinner | Hake with lemon and broccoli | 200 g hake (pan or oven, lemon, spices); 250 g vegetables (boiled broccoli, unlimited); 150 g boiled potatoes | 360 | 41 |
 
 Tip: Cook extra chicken at once: it covers tomorrow's tortilla and Wednesday's pasta. Keeps 3 days in a box in the fridge.
@@ -62,7 +62,7 @@ Tip: Cook extra chicken at once: it covers tomorrow's tortilla and Wednesday's p
 | Meal | Dish | Portions | kcal | P |
 |---|---|---|---:|---:|
 | Breakfast | Oat bowl with blueberries and kiwi | 100 g skyr; 100 g strained yogurt; 40 g oats; 60 g blueberries (a handful); 70 g kiwi (1 kiwi) | 367 | 26 |
-| Lunch | Tortilla with chicken and beans | 60 g wheat tortilla (1 tortilla); 120 g chicken breast; 60 g red beans (3 tbsp); 150 g vegetables (peppers, lettuce, tomato); 40 g skyr (2 tbsp instead of sauce); 20 g kashkaval; 120 g banana (1 banana, training days only) | 624 | 50 |
+| Lunch | Tortilla with chicken and beans | 60 g wheat tortilla (1 tortilla); 120 g chicken breast; 60 g red beans (3 tbsp); 150 g vegetables (peppers, lettuce, tomato); 40 g skyr (2 tbsp instead of sauce); 20 g yellow cheese; 120 g banana (1 banana, training days only) | 624 | 50 |
 | Snack | Almonds and kiwi | 20 g almonds (≈15 raw almonds); 75 g kiwi (1 kiwi) | 162 | 5 |
 | Dinner | Oven salmon with beet salad | 150 g salmon (lemon and garlic); 250 g vegetables (beet and onion salad, or green salad); 120 g boiled potatoes | 486 | 36 |
 
@@ -72,7 +72,7 @@ Tip: The banana with the tortilla is for energy on a training day. On a rest day
 
 | Meal | Dish | Portions | kcal | P |
 |---|---|---|---:|---:|
-| Breakfast | Omelette with spinach, mushrooms and sirene | 165 g eggs (3 eggs); 120 g vegetables (mushrooms + a handful of spinach); 30 g sirene; 40 g rye bread (1 slice) | 444 | 31 |
+| Breakfast | Omelette with spinach, mushrooms and white brine cheese | 165 g eggs (3 eggs); 120 g vegetables (mushrooms + a handful of spinach); 30 g white brine cheese; 40 g rye bread (1 slice) | 444 | 31 |
 | Lunch | Pasta with chicken, mushrooms and basil | 70 g dry pasta; 120 g chicken breast; 120 g tomato sauce; 120 g vegetables (mushrooms, pepper, fresh basil); 15 g parmesan | 534 | 46 |
 | Snack | Rye bread with skyr and smoked salmon | 40 g rye bread (1 slice); 50 g skyr; 50 g smoked salmon (+ dill) | 188 | 18 |
 | Dinner | Shrimp with garlic and lemon | 200 g shrimp (sautéed with garlic and lemon); 5 g butter (1 tsp); 250 g vegetables (peppers and broccoli); 100 g cooked rice (basmati) | 406 | 46 |
@@ -95,7 +95,7 @@ Tip: No suitable protein bar? Take 150 g skyr with a handful of fruit: same prot
 | Meal | Dish | Portions | kcal | P |
 |---|---|---|---:|---:|
 | Breakfast | Eggs with mozzarella and tomatoes | 165 g eggs (3 eggs); 50 g mozzarella; 150 g vegetables (tomatoes + a handful of spinach); 100 g skyr | 466 | 43 |
-| Lunch | Big chicken salad | 150 g chicken breast (pan-cooked); 300 g vegetables (lettuce, spinach, cucumber, tomato, pepper); 30 g sirene; 60 g skyr (skyr dressing); 20 g rusks (2 rusks) | 445 | 53 |
+| Lunch | Big chicken salad | 150 g chicken breast (pan-cooked); 300 g vegetables (lettuce, spinach, cucumber, tomato, pepper); 30 g white brine cheese; 60 g skyr (skyr dressing); 20 g rusks (2 rusks) | 445 | 53 |
 | Snack | Skyr with raspberries and dark chocolate | 150 g skyr; 80 g raspberries (a handful); 10 g 80 % chocolate (1 square, grated) | 194 | 18 |
 | Dinner | Oven sea bream | 180 g sea bream (1 fish ≈ 180 g meat, lemon, garlic); 250 g vegetables (salad of choice); 100 g cooked rice | 434 | 42 |
 
@@ -107,7 +107,7 @@ Tip: Skyr dressing: 2 tbsp skyr, lemon juice, a little garlic, dill and a pinch 
 |---|---|---|---:|---:|
 | Breakfast | Scrambled eggs with smoked salmon | 165 g eggs (3 eggs); 50 g smoked salmon; 40 g rye bread (1 slice); 120 g vegetables (cucumber and tomato) | 426 | 35 |
 | Lunch | Chicken chili with red beans | 150 g chicken breast (diced); 120 g red beans; 250 g vegetables (onion, peppers, carrot, tomato, garlic); 80 g tomato sauce; 50 g skyr (1 tbsp on top); 5 g butter (1 tsp) | 474 | 53 |
-| Snack | Rusks with skyr, tomato and sirene | 20 g rusks (2 rusks); 80 g skyr; 80 g vegetables (tomato); 20 g sirene | 205 | 16 |
+| Snack | Rusks with skyr, tomato and white brine cheese | 20 g rusks (2 rusks); 80 g skyr; 80 g vegetables (tomato); 20 g white brine cheese | 205 | 16 |
 | Dinner | Pangasius with roasted vegetables | 200 g pangasius; 300 g vegetables (roasted peppers, onion, carrot, broccoli); 100 g boiled potatoes | 331 | 36 |
 
 Tip: Chili tastes even better the next day. Cook a double portion for a work lunch later in the week.

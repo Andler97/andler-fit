@@ -115,7 +115,7 @@
       }
     },
     "sirene": {
-      "name": "Bulgarian white brine cheese (sirene)",
+      "name": "White brine cheese",
       "state": "as sold",
       "role": "fat",
       "per100g": {
@@ -126,7 +126,7 @@
       }
     },
     "kashkaval": {
-      "name": "Kashkaval (yellow cheese)",
+      "name": "Yellow cheese",
       "state": "as sold",
       "role": "fat",
       "per100g": {
