@@ -80,7 +80,7 @@ export + delete as a P1 chore before any public launch.
 | Diary days | ✅ web (2026-11-21), not yet on iPhone: ‹ TODAY, 21 NOV › header (Yesterday/Tomorrow/weekday), tap the date → today, long-press → month calendar; range sign-up day (max 365 d back) … today + 7, arrows disable at the bounds. The viewed day rides as a `date` param through add-food → scan / food detail → `trackFood(…, loggedOn)` (row checked: logging on "tomorrow" wrote `logged_on` = tomorrow) |
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h) ✅ web, live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
-| Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Weight loss / omnivore only (W1); other categories and vegetarian say "Coming soon". The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
+| Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Since 2026-12-09 weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 and are fitted to the targets (second snack, next-best swaps, repeated day; ±7.5 % kcal, fat 18–35 %); dirty bulk says "Coming soon". Not yet seen in the app: a plan with a second snack or a repeated day, or a maintenance, lean-bulk or vegetarian plan. The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
 | Dark theme | ✅ web (2026-11-21): diary, add-food, food detail + sheets, fasting, profile, edit goal (same form as onboarding). Not seen: sign-in (needs signing out), scan (no camera on web), anything on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
 | GDPR export/delete | ❌ not started |
@@ -111,8 +111,12 @@ export + delete as a P1 chore before any public launch.
   lands on the meal card. Every card/+/entry tap goes through `pressMeal`, which ignores presses within 500 ms of
   swipe activity and, while a Delete is showing, only closes it. Keep new tap targets in the card on that path.
 - The Apple button shows on iOS and fails in Expo Go.
-- W1 scales up to about **2,100 kcal** (Day 5 is the limit; 2,178 fails validation). Above that the tab shows
-  "Coming soon" instead of offering the quiz (`baselineFits`). Heavier weight-loss users need a second baseline.
+- Meal plans still say "Coming soon" to heavy users at the kcal floor (`baselineFits` before the quiz, `unsupported`
+  / `targets` from the function): protein is 1.8–2.2 g/kg of current weight, which W1 can't fit into 1,200–1,500 kcal
+  (e.g. 150 g at 1,200). About 5 % of weight-loss body types; changing the protein basis is the owner's call
+  (`docs/meal-plans/README.md`, open decision 6). Dirty bulk has no baseline yet.
+- Maintenance and lean-bulk plans are W1 scaled up (owner, 2026-12-09), so many get a second snack (~25 % of
+  maintenance, ~35 % of lean-bulk plans) and some repeat a day; their own baselines (M1, LB1) would fix that.
 - Rules-fallback plans keep W1's dish names with the swapped food's name put in ("Trout chili"), which can read
   oddly; the AI path renames dishes itself.
 - The shopping list sums the plan's grams in the state the plan uses: rice and potatoes cooked, pasta and oats
@@ -226,8 +230,9 @@ A Meal plans tab with four categories taken from the active goal: weight loss, m
 (`gain_muscle` at 0.25 kg/week, +275 kcal) and dirty bulk (0.5 kg/week; sweets allowed, no trans fats or seed
 oils). A quiz (diet type, likes/dislikes, nutrition gaps; no allergies) feeds an agent that adapts the
 category's baseline plan; code fits it to `macroTargets` and validates it. Omnivore + vegetarian; weight
-loss, maintenance and lean bulk run on W1 until their own baselines exist (owner, 2026-12-09). Method, food rules, categories, the W1 baseline, a checker and the build prompt live in
-`docs/meal-plans/` (start with its README).
+loss, maintenance and lean bulk run on W1 until their own baselines exist (owner, 2026-12-09). Method, food
+rules, categories, the W1 baseline, a checker and the build prompt live in `docs/meal-plans/` (start with its
+README).
 
 How it's built (2026-12-08, fitting 2026-12-09):
 - **Shared rules**: `supabase/functions/_shared/meal-plan-core.ts` (no imports) holds goal → category,
@@ -237,11 +242,13 @@ How it's built (2026-12-08, fitting 2026-12-09):
   `added`, repeated day marked `repeat_of`; `buildRulesPlan` also tries the next-best stand-ins) and dish
   renaming. The app re-exports it from `src/lib/meal-plan-core.ts`; change it in one place only.
 - **Edge function `meal-plan`** (JWT required, user from the JWT, deployed with `_shared`):
-  `{ action: 'generate', quiz }` saves the quiz and makes a plan; `{ action: 'rescale' }` rescales the active
-  plan to the current goal without AI. Generate gives Claude (`claude-opus-5-5`, effort medium, JSON-schema
-  output, `npm:@anthropic-ai/sdk`) the scaled baseline and a coded food list (A01… approved, X01… other
-  public generic foods, which need a reason); the server applies the swaps, rescales and validates, retries once
-  with the errors, then falls back to the rules-only swap. 3 runs per user per day (`meal_plan_runs`).
+  `{ action: 'generate', quiz }` saves the quiz and makes a plan; `{ action: 'rescale' }` refits the active
+  plan's `source_days` to the current goal without AI. Generate first fits the baseline with no dislikes; if even
+  that can't reach the targets it answers `unsupported` / `targets` (kcal and protein) without counting a run.
+  Then it gives Claude (`claude-opus-5-5`, effort medium, JSON-schema output, `npm:@anthropic-ai/sdk`) the fitted
+  baseline and a coded food list (A01… approved, X01… other public generic foods, which need a reason); the server
+  applies the swaps, fits and validates (`fitPlan`), retries once with the errors, then falls back to
+  `buildRulesPlan`. 3 plans per user per day (`meal_plan_runs`; runs with `outcome = 'error'` don't count).
   Secret: `ANTHROPIC_API_KEY` (set; without credit every plan is the fallback).
 - **Tables** (0007): `meal_plan_foods` and approved `meal_plan_baselines` are public read, written only by
   migrations; `meal_plan_quiz`, `user_meal_plans` (one active per user) and `meal_plan_runs` are own-row read,
