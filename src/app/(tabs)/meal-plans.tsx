@@ -4,13 +4,14 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Card, Ionicons, ProgressBar, Screen, SectionTitle, Sheet, type IconName } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
 import { dayTitle, fromISODate, todayLocalISO } from '@/lib/dates';
-import { mealLabel } from '@/lib/diary';
+import { diaryRange, mealLabel } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import {
   baselineFits,
   DISCLAIMER,
   loadMealPlanData,
   loadPlanFoods,
+  logPlanMeal,
   planAmount,
   planNote,
   rescalePlan,
@@ -19,7 +20,7 @@ import {
   type MealPlanData,
   type PlanFoods,
 } from '@/lib/meal-plans';
-import { categoryLabel, dayTotals, foodName, mealTotals, planFoodIds } from '@/lib/meal-plan-core';
+import { categoryLabel, dayTotals, foodName, mealTotals, planFoodIds, type PlanMeal } from '@/lib/meal-plan-core';
 import type { UserMealPlanRow } from '@/types/db';
 import { colors, space } from '@/lib/theme';
 
@@ -30,9 +31,10 @@ let popupShown = false;
 
 export default function MealPlans() {
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const uid = session?.user.id;
   const today = todayLocalISO();
+  const { min: minDay } = diaryRange(profile?.created_at ?? session?.user.created_at, today);
 
   const [data, setData] = useState<MealPlanData | null>(null);
   const [foods, setFoods] = useState<PlanFoods | null>(null);
@@ -211,12 +213,15 @@ export default function MealPlans() {
     } else {
       body = (
         <PlanView
+          uid={uid}
+          minDay={minDay}
           plan={plan}
           foods={foods}
           today={today}
           picked={picked}
           onPick={setPicked}
           onRetake={takeQuiz}
+          onShop={() => router.push('/shopping-list')}
           onAbout={() => setAbout(true)}
         />
       );
@@ -259,29 +264,52 @@ export default function MealPlans() {
   );
 }
 
+type LogState = 'logging' | 'logged' | { error: string };
+
 function PlanView({
+  uid,
+  minDay,
   plan,
   foods,
   today,
   picked,
   onPick,
   onRetake,
+  onShop,
   onAbout,
 }: {
+  uid: string | undefined;
+  /** The earliest day the diary accepts (sign-up day). */
+  minDay: string;
   plan: UserMealPlanRow;
   foods: PlanFoods;
   today: string;
   picked: number | null;
   onPick: (i: number) => void;
   onRetake: () => void;
+  onShop: () => void;
   onAbout: () => void;
 }) {
   const { book } = foods;
+  // Per plan, day and meal, for this visit: the diary itself is where entries are checked and deleted.
+  const [logs, setLogs] = useState<Record<string, LogState>>({});
   const week = weekDays(today);
   const index = picked ?? Math.max(0, week.indexOf(today));
   const date = week[index];
   const day = plan.plan.days.find((d) => d.day === index + 1);
   const targets = plan.targets;
+  const canLog = date >= minDay;
+
+  const log = async (meal: PlanMeal, key: string) => {
+    if (!uid || logs[key] === 'logging') return;
+    setLogs((l) => ({ ...l, [key]: 'logging' }));
+    try {
+      await logPlanMeal(uid, foods, meal, date);
+      setLogs((l) => ({ ...l, [key]: 'logged' }));
+    } catch (e) {
+      setLogs((l) => ({ ...l, [key]: { error: errorMessage(e, 'Could not log this meal.') } }));
+    }
+  };
 
   return (
     <>
@@ -354,6 +382,12 @@ function PlanView({
                   <Text style={st.macros}>
                     Protein {Math.round(t.protein)} g · Carbs {Math.round(t.carbs)} g · Fat {Math.round(t.fat)} g
                   </Text>
+                  <LogButton
+                    state={logs[`${plan.id}:${date}:${mi}`]}
+                    disabled={!canLog}
+                    label={`${mealLabel(m.meal)}, ${dayTitle(date, today)}`}
+                    onPress={() => log(m, `${plan.id}:${date}:${mi}`)}
+                  />
                 </Card>
               </View>
             );
@@ -376,13 +410,53 @@ function PlanView({
         </>
       ) : null}
 
+      {!canLog ? <Text style={[st.muted, { marginTop: space.md }]}>Days before you signed up can't be logged.</Text> : null}
+
       <View style={{ gap: space.sm, marginTop: space.lg }}>
+        <Button title="Shopping list" onPress={onShop} />
         <Button title="Retake quiz" variant="secondary" onPress={onRetake} />
       </View>
       <Pressable onPress={onAbout} accessibilityRole="button" style={st.link} hitSlop={8}>
         <Text style={st.linkText}>About these plans</Text>
       </Pressable>
     </>
+  );
+}
+
+function LogButton({
+  state,
+  disabled,
+  label,
+  onPress,
+}: {
+  state: LogState | undefined;
+  disabled: boolean;
+  /** "Lunch, Today, 8 Dec", for screen readers. */
+  label: string;
+  onPress: () => void;
+}) {
+  const logged = state === 'logged';
+  const busy = state === 'logging';
+  return (
+    <View style={st.logRow}>
+      {typeof state === 'object' ? <Text style={[st.error, { flex: 1, marginTop: 0 }]}>{state.error}</Text> : <View style={{ flex: 1 }} />}
+      <Pressable
+        onPress={onPress}
+        disabled={disabled || busy || logged}
+        accessibilityRole="button"
+        accessibilityLabel={logged ? `${label} logged to the diary` : `Log ${label} to the diary`}
+        accessibilityState={{ disabled: disabled || busy || logged }}
+        hitSlop={8}
+        style={({ pressed }) => [st.logBtn, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
+      >
+        {busy ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : (
+          <Ionicons name={logged ? 'checkmark-circle' : 'add-circle-outline'} size={20} color={logged ? colors.muted : colors.primary} />
+        )}
+        <Text style={[st.logText, logged && { color: colors.muted }]}>{logged ? 'Logged to diary' : 'Log meal'}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -466,6 +540,9 @@ const st = StyleSheet.create({
   itemName: { fontSize: 15, color: colors.text },
   amount: { fontSize: 15, color: colors.text, fontVariant: ['tabular-nums'] },
   macros: { fontSize: 13, color: colors.muted, marginTop: space.md },
+  logRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm },
+  logBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
+  logText: { fontSize: 15, fontWeight: '700', color: colors.primary },
   link: { alignSelf: 'center', marginTop: space.lg, padding: space.xs },
   linkText: { fontSize: 14, color: colors.muted, textDecorationLine: 'underline' },
 });

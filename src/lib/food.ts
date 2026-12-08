@@ -192,18 +192,18 @@ export function energySplit(m: Macros): { carbs: number; protein: number; fat: n
 
 // ---------- diary ----------
 
-export async function trackFood(
+/** The `food_log_entries` row for one logged food (macros snapshotted from per-100 g values). */
+export function logEntryRow(
   uid: string,
   item: FoodItem,
   meal: MealType,
   option: PortionOption,
   quantity: number,
-  /** The diary day being viewed ('YYYY-MM-DD', local), which may be another day than today. */
   loggedOn: string,
-): Promise<void> {
+) {
   const grams = gramsFor(option, quantity);
   const m = macrosFor(item, grams);
-  const { error } = await supabase.from('food_log_entries').insert({
+  return {
     user_id: uid,
     logged_on: loggedOn,
     meal_type: meal,
@@ -216,7 +216,19 @@ export async function trackFood(
     protein_g: m.protein_g,
     carbs_g: m.carbs_g,
     fat_g: m.fat_g,
-  });
+  };
+}
+
+export async function trackFood(
+  uid: string,
+  item: FoodItem,
+  meal: MealType,
+  option: PortionOption,
+  quantity: number,
+  /** The diary day being viewed ('YYYY-MM-DD', local), which may be another day than today. */
+  loggedOn: string,
+): Promise<void> {
+  const { error } = await supabase.from('food_log_entries').insert(logEntryRow(uid, item, meal, option, quantity, loggedOn));
   if (error) throw error;
 }
 

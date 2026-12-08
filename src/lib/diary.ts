@@ -1,5 +1,6 @@
 import { MEAL_BAND, MEAL_SHARES, type PlanCategory } from '@/lib/meal-plan-core';
 import { supabase } from '@/lib/supabase';
+import { addDays, todayLocalISO } from '@/lib/dates';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
 
 /** Diary meals in display order. Each meal's share of the daily target depends on the category (`MEAL_SHARES`). */
@@ -9,6 +10,17 @@ export const MEALS: { key: MealType; label: string }[] = [
   { key: 'dinner', label: 'Dinner' },
   { key: 'snack', label: 'Snack' },
 ];
+
+/** How far the diary reaches: back to sign-up (at most a year), and a week ahead for planning. */
+export const DIARY_PAST_DAYS = 365;
+export const DIARY_FUTURE_DAYS = 7;
+
+/** The first and last day ('YYYY-MM-DD') the diary shows and accepts entries for. */
+export function diaryRange(createdAt: string | null | undefined, today = todayLocalISO()): { min: string; max: string } {
+  const signUpDay = createdAt ? todayLocalISO(new Date(createdAt)) : null;
+  const earliest = addDays(today, -DIARY_PAST_DAYS);
+  return { min: signUpDay && signUpDay > earliest ? signUpDay : earliest, max: addDays(today, DIARY_FUTURE_DAYS) };
+}
 
 export function isMealType(v: unknown): v is MealType {
   return MEALS.some((m) => m.key === v);

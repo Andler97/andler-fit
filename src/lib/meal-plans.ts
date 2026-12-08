@@ -1,12 +1,14 @@
 // Meal plans (owner, 2026-12-07/08): data access for the Meal plans tab and the quiz. Plans are written only by
 // the `meal-plan` edge function (service role); the app reads its own rows and calls the function.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
 import { addDays, fromISODate, todayLocalISO } from '@/lib/dates';
-import { fmtNum } from '@/lib/food';
+import { fmtNum, foodFromRow, GRAMS, logEntryRow } from '@/lib/food';
 import {
   buildFoodBook,
   canUse,
+  foodName,
   goalCategory,
   scalePlan,
   validatePlan,
@@ -17,8 +19,10 @@ import {
   type PlanCategory,
   type PlanDay,
   type PlanItem,
+  type PlanMeal,
   type PlanTargets,
   type QuizAnswers,
+  type ShoppingGroup,
 } from '@/lib/meal-plan-core';
 import type { FoodRow, Goal, MealPlanFoodRow, MealPlanQuizRow, Sex, UserMealPlanRow } from '@/types/db';
 
@@ -258,4 +262,85 @@ export function quizFoods(
       .map((f) => ({ id: f.id, name: f.approved.nameEn }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   })).filter((g) => g.foods.length > 0);
+}
+
+// ---------- diary ----------
+
+/** Logs every item of a plan meal to the diary on `loggedOn`, in grams, as one insert (all or nothing). */
+export async function logPlanMeal(uid: string, foods: PlanFoods, meal: PlanMeal, loggedOn: string): Promise<void> {
+  const rows = meal.items.map((it) => {
+    const row = foods.rows.get(it.food_id);
+    if (!row) throw new Error('A food in this meal could not be found.');
+    const item = { ...foodFromRow(row), name: foodName(foods.book, it.food_id), brand: null };
+    return logEntryRow(uid, item, meal.meal, GRAMS, it.grams, loggedOn);
+  });
+  const { error } = await supabase.from('food_log_entries').insert(rows);
+  if (error) throw error;
+}
+
+// ---------- shopping list ----------
+
+const GROUP_TITLES: Record<ShoppingGroup | 'other', string> = {
+  produce: 'Fruit and vegetables',
+  protein: 'Protein',
+  dairy: 'Dairy and eggs',
+  pantry: 'Pantry',
+  snacks: 'Snacks',
+  other: 'Other',
+};
+const GROUP_ORDER: (ShoppingGroup | 'other')[] = ['produce', 'protein', 'dairy', 'pantry', 'snacks', 'other'];
+
+export interface ShoppingLine {
+  foodId: string;
+  name: string;
+  /** "6 eggs", "2 avocados", "1.2 kg", "350 g". */
+  amount: string;
+  /** The weight behind a count ("330 g"). */
+  detail: string | null;
+}
+
+function weight(grams: number): string {
+  return grams >= 1000 ? `${fmtNum(Math.round(grams / 100) / 10)} kg` : `${Math.round(grams)} g`;
+}
+
+/** The week's foods summed and grouped for the shop; eggs, fruit, slices and the like as counts (rounded up). */
+export function shoppingList(book: FoodBook, days: PlanDay[]): { key: string; title: string; lines: ShoppingLine[] }[] {
+  const totals = new Map<string, number>();
+  for (const d of days) for (const m of d.meals) for (const it of m.items) totals.set(it.food_id, (totals.get(it.food_id) ?? 0) + it.grams);
+  const groups = new Map<string, ShoppingLine[]>();
+  for (const [id, grams] of totals) {
+    const a = book.get(id)?.approved;
+    let amount = weight(grams);
+    let detail: string | null = null;
+    if (a?.shopByCount && a.unitG && a.unitEn) {
+      const n = Math.max(1, Math.ceil(grams / a.unitG - 0.05));
+      amount = `${n} ${n > 1 && !NO_PLURAL.has(a.unitEn) ? `${a.unitEn}s` : a.unitEn}`;
+      detail = weight(grams);
+    }
+    const key = a?.group ?? 'other';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push({ foodId: id, name: foodName(book, id), amount, detail });
+  }
+  return GROUP_ORDER.filter((k) => groups.has(k)).map((k) => ({
+    key: k,
+    title: GROUP_TITLES[k],
+    lines: groups.get(k)!.sort((x, y) => x.name.localeCompare(y.name)),
+  }));
+}
+
+/** Ticked items are kept on this device only, per plan and week. */
+const checkedKey = (planId: string, monday: string) => `andlerfit:shopping:${planId}:${monday}`;
+
+export async function loadChecked(planId: string, monday: string): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(checkedKey(planId, monday));
+    const ids = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveChecked(planId: string, monday: string, ids: string[]): Promise<void> {
+  await AsyncStorage.setItem(checkedKey(planId, monday), JSON.stringify(ids)).catch(() => undefined);
 }

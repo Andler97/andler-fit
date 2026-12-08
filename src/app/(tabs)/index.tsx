@@ -15,26 +15,19 @@ import {
 } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
 import { addDays, dayLabel, dayPhrase, dayTitle, todayLocalISO } from '@/lib/dates';
-import { MEALS, deleteEntry, loadDay, mealRange, sumEntries } from '@/lib/diary';
+import { MEALS, deleteEntry, diaryRange, loadDay, mealRange, sumEntries } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import { fmtNum } from '@/lib/food';
 import { goalCategory, type PlanCategory } from '@/lib/meal-plan-core';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
 import { colors, space } from '@/lib/theme';
 
-/** How far the diary reaches: back to sign-up (at most a year), and a week ahead for planning. */
-const PAST_DAYS = 365;
-const FUTURE_DAYS = 7;
-
 export default function Today() {
   const { session, profile } = useAuth();
   const router = useRouter();
   const uid = session?.user.id;
   const today = todayLocalISO();
-  const createdAt = profile?.created_at ?? session?.user.created_at;
-  const signUpDay = createdAt ? todayLocalISO(new Date(createdAt)) : null;
-  const minDay = signUpDay && signUpDay > addDays(today, -PAST_DAYS) ? signUpDay : addDays(today, -PAST_DAYS);
-  const maxDay = addDays(today, FUTURE_DAYS);
+  const { min: minDay, max: maxDay } = diaryRange(profile?.created_at ?? session?.user.created_at, today);
   const [picked, setPicked] = useState(today);
   // Derived, so the day stays in range when "today" rolls over or the profile loads.
   const day = picked < minDay ? minDay : picked > maxDay ? maxDay : picked;
