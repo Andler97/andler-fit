@@ -626,6 +626,44 @@ export function swapItem(book: FoodBook, item: PlanItem, foodId: string, reason?
   return { ...next, grams: roundGrams(grams, boundsFor(book, next)) };
 }
 
+/** A food's name for dish names: the approved English name without its "(…)" qualifier. */
+const dishWord = (f: FoodFacts): string => (f.approved?.nameEn ?? f.name).replace(/\s*\([^)]*\)/g, '').trim();
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The dish name after a swap: the old food's name in it becomes the new food's ("Oven salmon with beet salad" →
+ * "Oven mackerel with beet salad", "Chicken chili…" → "Trout chili…"). Unchanged when the name doesn't mention
+ * the old food.
+ */
+export function renameDish(name: string, from: FoodFacts, to: FoodFacts): string {
+  const old = dishWord(from);
+  const next = dishWord(to);
+  if (!old || !next) return name;
+  // "Chicken breast" is "chicken" in most dish names.
+  const words = /\s(breast|fillet|mince)$/i.test(old) ? [old, old.split(/\s+/)[0]] : [old];
+  for (const w of words) {
+    const m = new RegExp(`\\b${escapeRe(w)}(e?s)?\\b`, 'i').exec(name);
+    if (!m) continue;
+    let repl = m.index === 0 ? next.charAt(0).toUpperCase() + next.slice(1) : next.toLowerCase();
+    if (m[1] && to.approved?.shopByCount) repl += 's';
+    return name.slice(0, m.index) + repl + name.slice(m.index + m[0].length);
+  }
+  return name;
+}
+
+/** Replaces one item's food and keeps the meal's name in step (the Bulgarian name and lines are dropped). */
+export function swapInMeal(book: FoodBook, meal: PlanMeal, index: number, foodId: string, reason?: string | null): void {
+  const item = meal.items[index];
+  const from = book.get(item.food_id);
+  const to = book.get(foodId);
+  meal.items[index] = swapItem(book, item, foodId, reason);
+  meal.display = null;
+  if (from && to) {
+    const en = renameDish(meal.name.en, from, to);
+    if (en !== meal.name.en) meal.name = { en, bg: null };
+  }
+}
+
 /**
  * The fallback when the agent can't produce a valid plan (no AI): every disliked food is replaced by the closest
  * approved food of the same role, preferring the user's go-to foods and foods sharing a tag (fish for fish).
@@ -641,14 +679,16 @@ export function swapDislikesByRules(input: {
   const { book, disliked, goTo, diet, category } = input;
   const notes = new Set<string>();
   const foods = [...book.values()];
-  const days = input.days.map((d) => ({
+  const days: PlanDay[] = input.days.map((d) => ({
     ...d,
-    meals: d.meals.map((m) => ({
-      ...m,
-      items: m.items.map((it) => {
+    meals: d.meals.map((m) => ({ ...m, name: { ...m.name }, items: [...m.items] })),
+  }));
+  for (const d of days) {
+    for (const m of d.meals) {
+      m.items.forEach((it, index) => {
         const from = book.get(it.food_id);
         const vegOut = diet === 'vegetarian' && from?.approved && !from.approved.vegetarian;
-        if (!from || (!disliked.has(it.food_id) && !vegOut)) return it;
+        if (!from || (!disliked.has(it.food_id) && !vegOut)) return;
         const tags = from.approved?.tags ?? [];
         let best: { f: FoodFacts; score: number } | null = null;
         for (const f of foods) {
@@ -661,12 +701,12 @@ export function swapDislikesByRules(input: {
           const score = kcalGap + protGap + otherKind - shared * 0.5 - (goTo.has(f.id) ? 0.3 : 0);
           if (!best || score < best.score) best = { f, score };
         }
-        if (!best) return it;
+        if (!best) return;
         notes.add(`${foodName(book, it.food_id)} → ${foodName(book, best.f.id)}`);
-        return swapItem(book, it, best.f.id);
-      }),
-    })),
-  }));
+        swapInMeal(book, m, index, best.f.id);
+      });
+    }
+  }
   return { days, notes: [...notes] };
 }
 

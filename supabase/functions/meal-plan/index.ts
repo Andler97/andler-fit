@@ -27,7 +27,7 @@ import {
   QUIZ_FOOD_GROUPS,
   scalePlan,
   swapDislikesByRules,
-  swapItem,
+  swapInMeal,
   validatePlan,
   type ApprovedRowLike,
   type FoodBook,
@@ -264,7 +264,7 @@ async function generate(admin: Admin, userId: string, rawQuiz: unknown) {
     const v = validatePlan({ book, days, targets, category, diet: quiz.diet });
     const left = dislikeErrors(book, days, disliked);
     if (v.ok && !left.length) {
-      const notes = swapped.notes.length ? [`Swapped for foods you didn't pick: ${swapped.notes.join('; ')}.`] : [];
+      const notes = swapped.notes.length ? [`Replaced foods you don't eat: ${swapped.notes.join('; ')}.`] : [];
       result = { source: 'fallback', days, sourceDays: swapped.days, validation: v, notes };
     } else {
       detail = `${detail} | fallback: ${[...left, ...v.errors].slice(0, 3).join(' ')}`;
@@ -414,8 +414,7 @@ function applyAnswer(input: {
       reason = s.reason_not_approved?.trim() || null;
       if (!reason) return errors.push(`${at}: ${s.with} is not on the approved list, so it needs reason_not_approved.`);
     }
-    meal.items[idx] = swapItem(book, item, toId, reason);
-    meal.display = null;
+    swapInMeal(book, meal, idx, toId, reason);
   });
   for (const r of answer.renamed_meals) {
     const meal = days.find((d) => d.day === r.day)?.meals.find((m) => m.meal === r.meal);
