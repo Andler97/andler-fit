@@ -1,0 +1,523 @@
+{
+  "_about": "Approximate per-100 g values used to size the reference plans in docs/meal-plans. They are typical label/USDA-style figures, not the app's data: in the app, resolve each key to a `foods` row (USDA generic first) and use its per100g values, so plans and the diary agree. `state` says which weight the grams in a plan refer to. `unitG` is the weight of one piece. `role` drives portion scaling (see categories.md): veg stays, protein meets the protein target, carb and fruit absorb the remaining kcal, fat keeps fat near its share, treat is dirty-bulk only.",
+  "foods": {
+    "egg": {
+      "name": "Egg, whole, edible part (1 egg ≈ 55 g)",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 143,
+        "protein": 12.6,
+        "carbs": 0.7,
+        "fat": 9.5
+      },
+      "unitG": 55
+    },
+    "avocado": {
+      "name": "Avocado",
+      "state": "raw",
+      "role": "fat",
+      "per100g": {
+        "kcal": 160,
+        "protein": 2,
+        "carbs": 8.5,
+        "fat": 14.7
+      }
+    },
+    "skyr": {
+      "name": "Skyr, plain, 0 %",
+      "state": "as sold",
+      "role": "protein",
+      "per100g": {
+        "kcal": 63,
+        "protein": 11,
+        "carbs": 4,
+        "fat": 0.2
+      }
+    },
+    "strained_yogurt": {
+      "name": "Strained yogurt / Greek yogurt, 2 %",
+      "state": "as sold",
+      "role": "protein",
+      "per100g": {
+        "kcal": 75,
+        "protein": 9,
+        "carbs": 4,
+        "fat": 2
+      }
+    },
+    "oats": {
+      "name": "Rolled oats",
+      "state": "dry",
+      "role": "carb",
+      "per100g": {
+        "kcal": 380,
+        "protein": 13,
+        "carbs": 60,
+        "fat": 7
+      }
+    },
+    "blueberries": {
+      "name": "Blueberries",
+      "state": "raw",
+      "role": "fruit",
+      "per100g": {
+        "kcal": 57,
+        "protein": 0.7,
+        "carbs": 14,
+        "fat": 0.3
+      }
+    },
+    "raspberries": {
+      "name": "Raspberries",
+      "state": "raw",
+      "role": "fruit",
+      "per100g": {
+        "kcal": 52,
+        "protein": 1.2,
+        "carbs": 12,
+        "fat": 0.7
+      }
+    },
+    "kiwi": {
+      "name": "Kiwi (1 ≈ 70–75 g)",
+      "state": "raw",
+      "role": "fruit",
+      "per100g": {
+        "kcal": 61,
+        "protein": 1.1,
+        "carbs": 15,
+        "fat": 0.5
+      },
+      "unitG": 75
+    },
+    "banana": {
+      "name": "Banana (1 medium ≈ 120 g peeled)",
+      "state": "raw",
+      "role": "fruit",
+      "per100g": {
+        "kcal": 89,
+        "protein": 1.1,
+        "carbs": 23,
+        "fat": 0.3
+      },
+      "unitG": 120
+    },
+    "mozzarella": {
+      "name": "Mozzarella, fresh",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 250,
+        "protein": 18,
+        "carbs": 2,
+        "fat": 19
+      }
+    },
+    "sirene": {
+      "name": "Bulgarian white brine cheese (sirene)",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 260,
+        "protein": 17,
+        "carbs": 1,
+        "fat": 21
+      }
+    },
+    "kashkaval": {
+      "name": "Kashkaval (yellow cheese)",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 360,
+        "protein": 25,
+        "carbs": 1,
+        "fat": 28
+      }
+    },
+    "parmesan": {
+      "name": "Parmesan",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 400,
+        "protein": 35,
+        "carbs": 3,
+        "fat": 28
+      }
+    },
+    "chicken_breast": {
+      "name": "Chicken breast, skinless",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 110,
+        "protein": 23,
+        "carbs": 0,
+        "fat": 1.5
+      }
+    },
+    "butter": {
+      "name": "Butter (1 tsp ≈ 5 g)",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 717,
+        "protein": 0.9,
+        "carbs": 0,
+        "fat": 81
+      },
+      "unitG": 5
+    },
+    "hake": {
+      "name": "Hake",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 80,
+        "protein": 17,
+        "carbs": 0,
+        "fat": 1
+      }
+    },
+    "pangasius": {
+      "name": "Pangasius",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 80,
+        "protein": 15,
+        "carbs": 0,
+        "fat": 2.5
+      }
+    },
+    "sea_bream": {
+      "name": "Gilthead sea bream (fillet)",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 130,
+        "protein": 20,
+        "carbs": 0,
+        "fat": 5.5
+      }
+    },
+    "shrimp": {
+      "name": "Shrimp, peeled",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 85,
+        "protein": 20,
+        "carbs": 0,
+        "fat": 0.5
+      }
+    },
+    "salmon": {
+      "name": "Salmon, farmed",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 208,
+        "protein": 20,
+        "carbs": 0,
+        "fat": 13
+      }
+    },
+    "mackerel": {
+      "name": "Mackerel",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 205,
+        "protein": 19,
+        "carbs": 0,
+        "fat": 14
+      }
+    },
+    "sea_bass": {
+      "name": "European sea bass (fillet)",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 125,
+        "protein": 19,
+        "carbs": 0,
+        "fat": 5
+      }
+    },
+    "rice_cooked": {
+      "name": "White or basmati rice",
+      "state": "cooked",
+      "role": "carb",
+      "per100g": {
+        "kcal": 130,
+        "protein": 2.7,
+        "carbs": 28,
+        "fat": 0.3
+      }
+    },
+    "potato_boiled": {
+      "name": "Potatoes",
+      "state": "boiled",
+      "role": "carb",
+      "per100g": {
+        "kcal": 87,
+        "protein": 1.9,
+        "carbs": 20,
+        "fat": 0.1
+      }
+    },
+    "red_beans": {
+      "name": "Red kidney beans, canned",
+      "state": "drained",
+      "role": "carb",
+      "per100g": {
+        "kcal": 110,
+        "protein": 7,
+        "carbs": 16,
+        "fat": 0.5
+      }
+    },
+    "pasta_dry": {
+      "name": "Pasta",
+      "state": "dry",
+      "role": "carb",
+      "per100g": {
+        "kcal": 355,
+        "protein": 13,
+        "carbs": 70,
+        "fat": 2
+      }
+    },
+    "tortilla": {
+      "name": "Wheat tortilla (1 ≈ 60 g)",
+      "state": "as sold",
+      "role": "carb",
+      "per100g": {
+        "kcal": 300,
+        "protein": 8,
+        "carbs": 50,
+        "fat": 7
+      },
+      "unitG": 60
+    },
+    "rye_sourdough": {
+      "name": "Dark rye sourdough bread (1 slice ≈ 40 g)",
+      "state": "as sold",
+      "role": "carb",
+      "per100g": {
+        "kcal": 240,
+        "protein": 8,
+        "carbs": 45,
+        "fat": 2
+      },
+      "unitG": 40
+    },
+    "rice_cake": {
+      "name": "Rice cake (1 ≈ 9 g)",
+      "state": "as sold",
+      "role": "carb",
+      "per100g": {
+        "kcal": 390,
+        "protein": 8,
+        "carbs": 80,
+        "fat": 3
+      },
+      "unitG": 9
+    },
+    "rusk": {
+      "name": "Rusk / suhar (1 ≈ 10 g)",
+      "state": "as sold",
+      "role": "carb",
+      "per100g": {
+        "kcal": 400,
+        "protein": 12,
+        "carbs": 70,
+        "fat": 6
+      },
+      "unitG": 10
+    },
+    "almonds": {
+      "name": "Almonds, raw",
+      "state": "raw",
+      "role": "fat",
+      "per100g": {
+        "kcal": 580,
+        "protein": 21,
+        "carbs": 9,
+        "fat": 50
+      }
+    },
+    "cashews": {
+      "name": "Cashews, raw",
+      "state": "raw",
+      "role": "fat",
+      "per100g": {
+        "kcal": 553,
+        "protein": 18,
+        "carbs": 30,
+        "fat": 44
+      }
+    },
+    "dark_chocolate_80": {
+      "name": "Dark chocolate 80 % (1 square ≈ 10 g)",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 580,
+        "protein": 9,
+        "carbs": 20,
+        "fat": 47
+      },
+      "unitG": 10
+    },
+    "protein_bar": {
+      "name": "Protein bar (1 ≈ 60 g, ~200 kcal, ≥15 g protein)",
+      "state": "as sold",
+      "role": "protein",
+      "per100g": {
+        "kcal": 360,
+        "protein": 33,
+        "carbs": 30,
+        "fat": 13
+      },
+      "unitG": 60
+    },
+    "smoked_salmon": {
+      "name": "Smoked salmon, cold-smoked",
+      "state": "as sold",
+      "role": "protein",
+      "per100g": {
+        "kcal": 120,
+        "protein": 18,
+        "carbs": 0,
+        "fat": 4.5
+      }
+    },
+    "tomato_sauce": {
+      "name": "Tomato / marinara sauce, no added sugar",
+      "state": "as sold",
+      "role": "veg",
+      "per100g": {
+        "kcal": 50,
+        "protein": 1.5,
+        "carbs": 8,
+        "fat": 1.5
+      }
+    },
+    "tofu_firm": {
+      "name": "Tofu, firm",
+      "state": "as sold",
+      "role": "protein",
+      "per100g": {
+        "kcal": 144,
+        "protein": 17.3,
+        "carbs": 2.8,
+        "fat": 8.7
+      }
+    },
+    "cottage_cheese": {
+      "name": "Cottage cheese / izvara, ~2 %",
+      "state": "as sold",
+      "role": "protein",
+      "per100g": {
+        "kcal": 81,
+        "protein": 10.5,
+        "carbs": 4.8,
+        "fat": 2.3
+      }
+    },
+    "lentils_cooked": {
+      "name": "Lentils",
+      "state": "cooked",
+      "role": "carb",
+      "per100g": {
+        "kcal": 116,
+        "protein": 9,
+        "carbs": 20,
+        "fat": 0.4
+      }
+    },
+    "chickpeas_cooked": {
+      "name": "Chickpeas",
+      "state": "cooked",
+      "role": "carb",
+      "per100g": {
+        "kcal": 164,
+        "protein": 8.9,
+        "carbs": 27.4,
+        "fat": 2.6
+      }
+    },
+    "beef_lean": {
+      "name": "Beef, lean mince ~10 % fat",
+      "state": "raw",
+      "role": "protein",
+      "per100g": {
+        "kcal": 176,
+        "protein": 20,
+        "carbs": 0,
+        "fat": 10
+      }
+    },
+    "whole_milk": {
+      "name": "Whole milk 3.5 %",
+      "state": "as sold",
+      "role": "carb",
+      "per100g": {
+        "kcal": 64,
+        "protein": 3.3,
+        "carbs": 4.8,
+        "fat": 3.5
+      }
+    },
+    "peanut_butter": {
+      "name": "Peanut butter, 100 % peanuts (1 tbsp ≈ 15 g)",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 588,
+        "protein": 25,
+        "carbs": 20,
+        "fat": 50
+      },
+      "unitG": 15
+    },
+    "olive_oil": {
+      "name": "Extra virgin olive oil (1 tbsp ≈ 13 g)",
+      "state": "as sold",
+      "role": "fat",
+      "per100g": {
+        "kcal": 884,
+        "protein": 0,
+        "carbs": 0,
+        "fat": 100
+      },
+      "unitG": 13
+    },
+    "ice_cream": {
+      "name": "Ice cream, vanilla, dairy (no hydrogenated fats)",
+      "state": "as sold",
+      "role": "treat",
+      "per100g": {
+        "kcal": 207,
+        "protein": 3.5,
+        "carbs": 24,
+        "fat": 11
+      }
+    },
+    "veg_mixed": {
+      "name": "Non-starchy vegetables, averaged (leafy greens, peppers, tomato, cucumber, broccoli, cabbage, carrot, beet, onion, mushrooms)",
+      "state": "raw or cooked",
+      "role": "veg",
+      "per100g": {
+        "kcal": 28,
+        "protein": 1.5,
+        "carbs": 4.5,
+        "fat": 0.3
+      }
+    }
+  }
+}

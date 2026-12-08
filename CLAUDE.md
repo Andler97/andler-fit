@@ -210,6 +210,14 @@ fasting_settings, fasting_logs, and stubs: exercises (training, P2), push_tokens
 - Training: the curated `exercises` table is the source of truth. Re-validate every exercise ID server-side;
   never show or store an exercise the library doesn't have.
 
+## Meal plans (owner, 2026-12-07/08; board: "7-day meal plan section" -> Dietary quiz)
+A Meal plans tab with four categories taken from the active goal: weight loss, maintenance, lean bulk
+(`gain_muscle` at 0.25 kg/week, +275 kcal) and dirty bulk (0.5 kg/week; sweets allowed, no trans fats or seed
+oils). A quiz (diet type, likes/dislikes, nutrition gaps; no allergies) feeds an agent that adapts the
+category's baseline plan; code scales it to `macroTargets` and validates it. Omnivore + vegetarian; weight
+loss ships first. Method, food rules, categories, the W1 baseline, a checker and the build prompt live in
+`docs/meal-plans/` (start with its README).
+
 ## Project layout
 ```
 src/app/            expo-router routes: (auth), (onboarding), (tabs), add-food.tsx, food/[id].tsx, scan.tsx,
@@ -225,6 +233,7 @@ src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
 supabase/functions  food-search (Deno; excluded from the app tsconfig)
 docs/SETUP.md       run / OAuth / builds
+docs/meal-plans/    meal-plan method, categories, baseline plans, check-plan.mjs, build prompt
 ```
 
 ## Do NOT touch

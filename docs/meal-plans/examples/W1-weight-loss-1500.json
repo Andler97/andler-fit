@@ -1,0 +1,1113 @@
+{
+  "id": "W1",
+  "category": "weight_loss",
+  "version": 1,
+  "created": "2026-12-07",
+  "status": "approved by owner as the reference deficit plan for women and smaller men (2026-12-07)",
+  "audience": "Women and smaller men in a calorie deficit who are starting to exercise",
+  "client": {
+    "sex": "female",
+    "age": "young adult",
+    "training": "beginner, just starting",
+    "weightKg": null,
+    "heightCm": null,
+    "note": "No body stats were given; portions were sized for a typical young woman (~1,400–1,650 kcal)."
+  },
+  "computed": {
+    "kcalPerDay": [
+      1400,
+      1650
+    ],
+    "proteinGPerDay": [
+      115,
+      155
+    ],
+    "note": "Rounded output of check-plan.mjs with food-values.json."
+  },
+  "rules": [
+    "Lunch = chicken, dinner = fish, every day; oily fish (salmon, mackerel, sea bass) 3x a week.",
+    "Vegetables are unlimited; grams for vegetables are typical servings, not caps.",
+    "Grams: meat and fish raw; rice and potatoes cooked; pasta and oats dry.",
+    "Salads: no olive oil dressing; salt + lemon or vinegar, or skyr dressing.",
+    "Cooking fat: at most 1 tsp (5 g) butter per cooked meal.",
+    "Avoid: sugar and sugary drinks; sunflower, rapeseed and palm oil and foods containing them; white bread.",
+    "Banana with the tortilla only on training days."
+  ],
+  "days": [
+    {
+      "day": 1,
+      "weekday": {
+        "en": "Monday",
+        "bg": "Понеделник"
+      },
+      "tip": {
+        "en": "Cook extra chicken at once: it covers tomorrow's tortilla and Wednesday's pasta. Keeps 3 days in a box in the fridge.",
+        "bg": "Сготви повече пилешко наведнъж — ще ти трябва и за тортията утре, и за пастата в сряда. В кутия в хладилника издържа до 3 дни."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B1",
+          "name": {
+            "en": "Eggs with avocado and vegetables",
+            "bg": "Яйца с авокадо и зеленчуци"
+          },
+          "items": [
+            {
+              "food": "egg",
+              "grams": 165,
+              "label": "3 eggs, fried, scrambled or boiled"
+            },
+            {
+              "food": "avocado",
+              "grams": 60,
+              "label": "½ small avocado"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 120,
+              "label": "1 red pepper + a handful of spinach"
+            },
+            {
+              "food": "skyr",
+              "grams": 100
+            }
+          ],
+          "display": {
+            "bg": [
+              "3 яйца — на очи, бъркани или варени",
+              "½ малко авокадо",
+              "1 червена чушка + шепа спанак",
+              "100 г скир"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L1",
+          "name": {
+            "en": "Chicken breast with onion and garlic, salad, rice",
+            "bg": "Пилешко филе с лук и чесън"
+          },
+          "items": [
+            {
+              "food": "chicken_breast",
+              "grams": 150,
+              "label": "slow-fried with onion, garlic, spices"
+            },
+            {
+              "food": "butter",
+              "grams": 5,
+              "label": "1 tsp"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "lettuce, tomato, cucumber, onion"
+            },
+            {
+              "food": "rice_cooked",
+              "grams": 120
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г пилешко филе",
+              "Бавно на тиган в 1 ч.л. краве масло с лук, чесън и подправки",
+              "Салата от маруля, домати, краставица и лук",
+              "120 г сварен ориз"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S1",
+          "name": {
+            "en": "Rice cakes with skyr, tomato and sirene",
+            "bg": "Оризови кексчета със скир"
+          },
+          "items": [
+            {
+              "food": "rice_cake",
+              "grams": 18,
+              "label": "2 rice cakes"
+            },
+            {
+              "food": "skyr",
+              "grams": 80
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 80,
+              "label": "tomato slices"
+            },
+            {
+              "food": "sirene",
+              "grams": 20
+            }
+          ],
+          "display": {
+            "bg": [
+              "2 оризови кексчета",
+              "80 г скир и резенчета домат",
+              "20 г сирене"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D1",
+          "name": {
+            "en": "Hake with lemon and broccoli",
+            "bg": "Хек с лимон и броколи"
+          },
+          "items": [
+            {
+              "food": "hake",
+              "grams": 200,
+              "label": "pan or oven, lemon, spices"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "boiled broccoli, unlimited"
+            },
+            {
+              "food": "potato_boiled",
+              "grams": 150
+            }
+          ],
+          "display": {
+            "bg": [
+              "200 г хек на тиган или на фурна",
+              "Лимон и подправки по избор",
+              "Варени броколи — без ограничение",
+              "150 г варени картофи"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "weekday": {
+        "en": "Tuesday",
+        "bg": "Вторник"
+      },
+      "tip": {
+        "en": "The banana with the tortilla is for energy on a training day. On a rest day skip it or swap it for a handful of blueberries.",
+        "bg": "Бананът към тортията е за енергия в тренировъчен ден. В почивен ден го пропусни или го замени с шепа боровинки."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B2",
+          "name": {
+            "en": "Oat bowl with blueberries and kiwi",
+            "bg": "Овесена купа с боровинки и киви"
+          },
+          "items": [
+            {
+              "food": "skyr",
+              "grams": 100
+            },
+            {
+              "food": "strained_yogurt",
+              "grams": 100
+            },
+            {
+              "food": "oats",
+              "grams": 40
+            },
+            {
+              "food": "blueberries",
+              "grams": 60,
+              "label": "a handful"
+            },
+            {
+              "food": "kiwi",
+              "grams": 70,
+              "label": "1 kiwi"
+            }
+          ],
+          "display": {
+            "bg": [
+              "100 г скир + 100 г цедено мляко или гръцки йогурт",
+              "40 г овесени ядки",
+              "Шепа боровинки + 1 киви",
+              "Канела на вкус"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L2",
+          "name": {
+            "en": "Tortilla with chicken and beans",
+            "bg": "Тортия с пилешко и боб"
+          },
+          "items": [
+            {
+              "food": "tortilla",
+              "grams": 60,
+              "label": "1 tortilla"
+            },
+            {
+              "food": "chicken_breast",
+              "grams": 120
+            },
+            {
+              "food": "red_beans",
+              "grams": 60,
+              "label": "3 tbsp"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 150,
+              "label": "peppers, lettuce, tomato"
+            },
+            {
+              "food": "skyr",
+              "grams": 40,
+              "label": "2 tbsp instead of sauce"
+            },
+            {
+              "food": "kashkaval",
+              "grams": 20
+            },
+            {
+              "food": "banana",
+              "grams": 120,
+              "label": "1 banana, training days only"
+            }
+          ],
+          "display": {
+            "bg": [
+              "1 тортия + 120 г пилешко",
+              "3 с.л. червен боб, чушки, маруля, домат",
+              "2 с.л. скир вместо сос + 20 г кашкавал",
+              "1 банан — само в тренировъчен ден"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S2",
+          "name": {
+            "en": "Almonds and kiwi",
+            "bg": "Бадеми и киви"
+          },
+          "items": [
+            {
+              "food": "almonds",
+              "grams": 20,
+              "label": "≈15 raw almonds"
+            },
+            {
+              "food": "kiwi",
+              "grams": 75,
+              "label": "1 kiwi"
+            }
+          ],
+          "display": {
+            "bg": [
+              "20 г сурови бадеми (около 15 бр.)",
+              "1 киви"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D2",
+          "name": {
+            "en": "Oven salmon with beet salad",
+            "bg": "Сьомга на фурна със салата от цвекло"
+          },
+          "items": [
+            {
+              "food": "salmon",
+              "grams": 150,
+              "label": "lemon and garlic"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "beet and onion salad, or green salad"
+            },
+            {
+              "food": "potato_boiled",
+              "grams": 120
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г сьомга с лимон и чесън",
+              "Салата от цвекло и лук или зелена салата",
+              "120 г варени картофи"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "weekday": {
+        "en": "Wednesday",
+        "bg": "Сряда"
+      },
+      "tip": {
+        "en": "Check the pasta sauce label: no added sugar, no sunflower oil. Weigh pasta dry: 70 g is one portion.",
+        "bg": "Провери етикета на соса за паста: без добавена захар и без слънчогледово олио. Пастата се мери суха — 70 г са една порция."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B3",
+          "name": {
+            "en": "Omelette with spinach, mushrooms and sirene",
+            "bg": "Омлет със спанак, гъби и сирене"
+          },
+          "items": [
+            {
+              "food": "egg",
+              "grams": 165,
+              "label": "3 eggs"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 120,
+              "label": "mushrooms + a handful of spinach"
+            },
+            {
+              "food": "sirene",
+              "grams": 30
+            },
+            {
+              "food": "rye_sourdough",
+              "grams": 40,
+              "label": "1 slice"
+            }
+          ],
+          "display": {
+            "bg": [
+              "3 яйца",
+              "Гъби и шепа спанак",
+              "30 г сирене",
+              "1 филийка черен хляб с квас"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L3",
+          "name": {
+            "en": "Pasta with chicken, mushrooms and basil",
+            "bg": "Паста с пилешко, гъби и босилек"
+          },
+          "items": [
+            {
+              "food": "pasta_dry",
+              "grams": 70
+            },
+            {
+              "food": "chicken_breast",
+              "grams": 120
+            },
+            {
+              "food": "tomato_sauce",
+              "grams": 120
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 120,
+              "label": "mushrooms, pepper, fresh basil"
+            },
+            {
+              "food": "parmesan",
+              "grams": 15
+            }
+          ],
+          "display": {
+            "bg": [
+              "70 г паста (сухо тегло)",
+              "120 г пилешко, гъби и чушка",
+              "120 г доматен сос и пресен босилек",
+              "15 г пармезан"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S3",
+          "name": {
+            "en": "Rye bread with skyr and smoked salmon",
+            "bg": "Черен хляб с пушена сьомга"
+          },
+          "items": [
+            {
+              "food": "rye_sourdough",
+              "grams": 40,
+              "label": "1 slice"
+            },
+            {
+              "food": "skyr",
+              "grams": 50
+            },
+            {
+              "food": "smoked_salmon",
+              "grams": 50,
+              "label": "+ dill"
+            }
+          ],
+          "display": {
+            "bg": [
+              "1 филийка черен хляб с квас",
+              "50 г скир",
+              "50 г пушена сьомга + копър"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D3",
+          "name": {
+            "en": "Shrimp with garlic and lemon",
+            "bg": "Скариди с чесън и лимон"
+          },
+          "items": [
+            {
+              "food": "shrimp",
+              "grams": 200,
+              "label": "sautéed with garlic and lemon"
+            },
+            {
+              "food": "butter",
+              "grams": 5,
+              "label": "1 tsp"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "peppers and broccoli"
+            },
+            {
+              "food": "rice_cooked",
+              "grams": 100,
+              "label": "basmati"
+            }
+          ],
+          "display": {
+            "bg": [
+              "200 г скариди, задушени в 1 ч.л. масло с чесън и лимон",
+              "Задушени чушки и броколи",
+              "100 г сварен басмати ориз"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "weekday": {
+        "en": "Thursday",
+        "bg": "Четвъртък"
+      },
+      "tip": {
+        "en": "No suitable protein bar? Take 150 g skyr with a handful of fruit: same protein, no label to read.",
+        "bg": "Ако няма подходящ протеинов бар, вземи 150 г скир с шепа плодове — същият протеин, без етикети за четене."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B4",
+          "name": {
+            "en": "Skyr parfait with raspberries and almonds",
+            "bg": "Скир парфе с малини и бадеми"
+          },
+          "items": [
+            {
+              "food": "skyr",
+              "grams": 200
+            },
+            {
+              "food": "oats",
+              "grams": 20,
+              "label": "2 tbsp"
+            },
+            {
+              "food": "raspberries",
+              "grams": 100,
+              "label": "a handful"
+            },
+            {
+              "food": "almonds",
+              "grams": 15,
+              "label": "≈10 almonds, + cinnamon"
+            }
+          ],
+          "display": {
+            "bg": [
+              "200 г скир",
+              "2 с.л. овесени ядки",
+              "Шепа малини",
+              "15 г бадеми (около 10 бр.) и канела"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L4",
+          "name": {
+            "en": "Chicken stir-fry with cabbage and carrots",
+            "bg": "Пилешко соте със зеле и моркови"
+          },
+          "items": [
+            {
+              "food": "chicken_breast",
+              "grams": 150,
+              "label": "bite-size pieces"
+            },
+            {
+              "food": "butter",
+              "grams": 5,
+              "label": "1 tsp"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 300,
+              "label": "cabbage, carrot, pepper, onion, garlic"
+            },
+            {
+              "food": "rice_cooked",
+              "grams": 120
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г пилешко на хапки",
+              "Зеле, моркови, чушка, лук и чесън",
+              "1 ч.л. краве масло и подправки",
+              "120 г сварен ориз"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S4",
+          "name": {
+            "en": "Protein bar",
+            "bg": "Протеинов бар"
+          },
+          "items": [
+            {
+              "food": "protein_bar",
+              "grams": 60,
+              "label": "1 bar, no sugar or palm oil"
+            }
+          ],
+          "display": {
+            "bg": [
+              "1 бр. — около 200 ккал",
+              "С поне 15 г протеин",
+              "Без захар и палмово масло в състава"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D4",
+          "name": {
+            "en": "Oven mackerel with green salad",
+            "bg": "Скумрия на фурна със зелена салата"
+          },
+          "items": [
+            {
+              "food": "mackerel",
+              "grams": 150,
+              "label": "lemon"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "lettuce, cucumber, tomato"
+            },
+            {
+              "food": "potato_boiled",
+              "grams": 120
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г скумрия с лимон",
+              "Маруля, краставица и домати",
+              "120 г варени картофи"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "weekday": {
+        "en": "Friday",
+        "bg": "Петък"
+      },
+      "tip": {
+        "en": "Skyr dressing: 2 tbsp skyr, lemon juice, a little garlic, dill and a pinch of salt. Creamy, and it replaces olive oil.",
+        "bg": "Скир-дресинг: 2 с.л. скир, лимонов сок, малко чесън, копър и щипка сол. Кремообразен е и заменя зехтина в салатата."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B5",
+          "name": {
+            "en": "Eggs with mozzarella and tomatoes",
+            "bg": "Яйца с моцарела и домати"
+          },
+          "items": [
+            {
+              "food": "egg",
+              "grams": 165,
+              "label": "3 eggs"
+            },
+            {
+              "food": "mozzarella",
+              "grams": 50
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 150,
+              "label": "tomatoes + a handful of spinach"
+            },
+            {
+              "food": "skyr",
+              "grams": 100
+            }
+          ],
+          "display": {
+            "bg": [
+              "3 яйца",
+              "50 г моцарела",
+              "Домати и шепа спанак",
+              "100 г скир"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L5",
+          "name": {
+            "en": "Big chicken salad",
+            "bg": "Голяма салата с пилешко"
+          },
+          "items": [
+            {
+              "food": "chicken_breast",
+              "grams": 150,
+              "label": "pan-cooked"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 300,
+              "label": "lettuce, spinach, cucumber, tomato, pepper"
+            },
+            {
+              "food": "sirene",
+              "grams": 30
+            },
+            {
+              "food": "skyr",
+              "grams": 60,
+              "label": "skyr dressing"
+            },
+            {
+              "food": "rusk",
+              "grams": 20,
+              "label": "2 rusks"
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г пилешко на тиган",
+              "Маруля, спанак, краставица, домати, чушка",
+              "30 г сирене + скир-дресинг",
+              "2 сухара"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S5",
+          "name": {
+            "en": "Skyr with raspberries and dark chocolate",
+            "bg": "Скир с малини и черен шоколад"
+          },
+          "items": [
+            {
+              "food": "skyr",
+              "grams": 150
+            },
+            {
+              "food": "raspberries",
+              "grams": 80,
+              "label": "a handful"
+            },
+            {
+              "food": "dark_chocolate_80",
+              "grams": 10,
+              "label": "1 square, grated"
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г скир",
+              "Шепа малини",
+              "1 квадратче (10 г) черен шоколад 80%, настърган"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D5",
+          "name": {
+            "en": "Oven sea bream",
+            "bg": "Ципура на фурна"
+          },
+          "items": [
+            {
+              "food": "sea_bream",
+              "grams": 180,
+              "label": "1 fish ≈ 180 g meat, lemon, garlic"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "salad of choice"
+            },
+            {
+              "food": "rice_cooked",
+              "grams": 100
+            }
+          ],
+          "display": {
+            "bg": [
+              "1 ципура (около 180 г месо)",
+              "Лимон, чесън и подправки",
+              "Салата по избор",
+              "100 г сварен ориз"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "weekday": {
+        "en": "Saturday",
+        "bg": "Събота"
+      },
+      "tip": {
+        "en": "Chili tastes even better the next day. Cook a double portion for a work lunch later in the week.",
+        "bg": "Чилито е още по-вкусно на следващия ден. Сготви двойна порция — става чудесен обяд за работа през седмицата."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B6",
+          "name": {
+            "en": "Scrambled eggs with smoked salmon",
+            "bg": "Бъркани яйца с пушена сьомга"
+          },
+          "items": [
+            {
+              "food": "egg",
+              "grams": 165,
+              "label": "3 eggs"
+            },
+            {
+              "food": "smoked_salmon",
+              "grams": 50
+            },
+            {
+              "food": "rye_sourdough",
+              "grams": 40,
+              "label": "1 slice"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 120,
+              "label": "cucumber and tomato"
+            }
+          ],
+          "display": {
+            "bg": [
+              "3 яйца",
+              "50 г пушена сьомга",
+              "1 филийка черен хляб с квас",
+              "Краставица и домат"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L6",
+          "name": {
+            "en": "Chicken chili with red beans",
+            "bg": "Пилешко чили с червен боб"
+          },
+          "items": [
+            {
+              "food": "chicken_breast",
+              "grams": 150,
+              "label": "diced"
+            },
+            {
+              "food": "red_beans",
+              "grams": 120
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "onion, peppers, carrot, tomato, garlic"
+            },
+            {
+              "food": "tomato_sauce",
+              "grams": 80
+            },
+            {
+              "food": "skyr",
+              "grams": 50,
+              "label": "1 tbsp on top"
+            },
+            {
+              "food": "butter",
+              "grams": 5,
+              "label": "1 tsp"
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г пилешко на кубчета + 120 г червен боб",
+              "Лук, чушки, моркови, домати, чесън",
+              "Кимион, червен пипер, 1 ч.л. масло",
+              "1 с.л. скир отгоре"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S6",
+          "name": {
+            "en": "Rusks with skyr, tomato and sirene",
+            "bg": "Сухари със скир и домат"
+          },
+          "items": [
+            {
+              "food": "rusk",
+              "grams": 20,
+              "label": "2 rusks"
+            },
+            {
+              "food": "skyr",
+              "grams": 80
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 80,
+              "label": "tomato"
+            },
+            {
+              "food": "sirene",
+              "grams": 20
+            }
+          ],
+          "display": {
+            "bg": [
+              "2 сухара",
+              "80 г скир и домат",
+              "20 г сирене"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D6",
+          "name": {
+            "en": "Pangasius with roasted vegetables",
+            "bg": "Пангасиус с печени зеленчуци"
+          },
+          "items": [
+            {
+              "food": "pangasius",
+              "grams": 200
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 300,
+              "label": "roasted peppers, onion, carrot, broccoli"
+            },
+            {
+              "food": "potato_boiled",
+              "grams": 100
+            }
+          ],
+          "display": {
+            "bg": [
+              "200 г пангасиус",
+              "Печени чушки, лук, моркови и броколи",
+              "100 г варени картофи"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "weekday": {
+        "en": "Sunday",
+        "bg": "Неделя"
+      },
+      "tip": {
+        "en": "Sunday is prep day: cook chicken for 2–3 days, wash the vegetables, buy fish for the first days of the week.",
+        "bg": "Неделята е за подготовка: сготви пилешко за 2–3 дни, измий зеленчуците и купи риба за първите дни от седмицата."
+      },
+      "meals": [
+        {
+          "meal": "breakfast",
+          "ref": "B7",
+          "name": {
+            "en": "Oat bowl with raspberries and kiwi",
+            "bg": "Овесена купа с малини и киви"
+          },
+          "items": [
+            {
+              "food": "skyr",
+              "grams": 100
+            },
+            {
+              "food": "strained_yogurt",
+              "grams": 100
+            },
+            {
+              "food": "oats",
+              "grams": 40
+            },
+            {
+              "food": "raspberries",
+              "grams": 60,
+              "label": "a handful"
+            },
+            {
+              "food": "kiwi",
+              "grams": 70,
+              "label": "1 kiwi"
+            }
+          ],
+          "display": {
+            "bg": [
+              "100 г скир + 100 г цедено мляко или гръцки йогурт",
+              "40 г овесени ядки",
+              "Шепа малини + 1 киви",
+              "Канела на вкус"
+            ]
+          }
+        },
+        {
+          "meal": "lunch",
+          "ref": "L7",
+          "name": {
+            "en": "Chicken with potatoes and broccoli",
+            "bg": "Пилешко с картофи и броколи"
+          },
+          "items": [
+            {
+              "food": "chicken_breast",
+              "grams": 150,
+              "label": "with onion and garlic"
+            },
+            {
+              "food": "butter",
+              "grams": 5,
+              "label": "1 tsp"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "boiled broccoli"
+            },
+            {
+              "food": "potato_boiled",
+              "grams": 200
+            }
+          ],
+          "display": {
+            "bg": [
+              "150 г пилешко с лук и чесън",
+              "1 ч.л. краве масло",
+              "Варени броколи",
+              "200 г варени картофи"
+            ]
+          }
+        },
+        {
+          "meal": "snack",
+          "ref": "S7",
+          "name": {
+            "en": "Cashews and dark chocolate",
+            "bg": "Кашу и черен шоколад"
+          },
+          "items": [
+            {
+              "food": "cashews",
+              "grams": 15,
+              "label": "≈10 raw cashews"
+            },
+            {
+              "food": "dark_chocolate_80",
+              "grams": 15,
+              "label": "2 squares"
+            }
+          ],
+          "display": {
+            "bg": [
+              "15 г сурово кашу (около 10 бр.)",
+              "2 квадратчета (15 г) черен шоколад 80%"
+            ]
+          }
+        },
+        {
+          "meal": "dinner",
+          "ref": "D7",
+          "name": {
+            "en": "Oven sea bass with broccoli",
+            "bg": "Лаврак с броколи"
+          },
+          "items": [
+            {
+              "food": "sea_bass",
+              "grams": 180,
+              "label": "1 fish ≈ 180 g meat, lemon"
+            },
+            {
+              "food": "veg_mixed",
+              "grams": 250,
+              "label": "broccoli or salad"
+            },
+            {
+              "food": "rice_cooked",
+              "grams": 100
+            }
+          ],
+          "display": {
+            "bg": [
+              "1 лаврак (около 180 г месо) на фурна",
+              "Лимон и подправки",
+              "Броколи или салата",
+              "100 г сварен ориз"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
