@@ -95,8 +95,13 @@ export interface PlanTargets {
 /** Approved-list facts for one food (meal_plan_foods). */
 export interface ApprovedFood {
   role: FoodRole;
+  /** English only; plans and the shopping list show it ("White rice (cooked)"). */
   nameEn: string;
   nameBg: string | null;
+  /** The general name the quiz shows ("White rice", "Eggs"); null: nameEn. */
+  quizEn: string | null;
+  /** false: plans may use the food but the quiz doesn't list it. */
+  inQuiz: boolean;
   vegetarian: boolean;
   isTreat: boolean;
   group: ShoppingGroup;
@@ -137,6 +142,8 @@ export interface ApprovedRowLike {
   food_id: string;
   name_en: string;
   name_bg: string | null;
+  quiz_en?: string | null;
+  in_quiz?: boolean;
   role: FoodRole;
   vegetarian: boolean;
   is_treat: boolean;
@@ -155,6 +162,8 @@ export function approvedFromRow(r: ApprovedRowLike): ApprovedFood {
     role: r.role,
     nameEn: r.name_en,
     nameBg: r.name_bg,
+    quizEn: r.quiz_en ?? null,
+    inQuiz: r.in_quiz ?? true,
     vegetarian: r.vegetarian,
     isTreat: r.is_treat,
     group: r.shopping_group,

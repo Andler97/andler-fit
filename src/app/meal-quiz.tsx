@@ -80,9 +80,11 @@ export default function MealQuiz() {
         }
         const q = data.quiz;
         if (q) {
+          // Saved picks the quiz no longer lists (a food taken out of the quiz) are dropped.
+          const listed = new Set(quizFoods(foods.book, q.diet, data.category).flatMap((g) => g.foods.map((f) => f.id)));
           setDiet(q.diet);
-          setLikes(q.go_to_foods);
-          setDislikes(q.disliked_foods);
+          setLikes(q.go_to_foods.filter((id) => listed.has(id)));
+          setDislikes(q.disliked_foods.filter((id) => listed.has(id)));
           setGroups(q.food_groups as Partial<Record<FoodGroupKey, Frequency>>);
         }
         setLoaded({

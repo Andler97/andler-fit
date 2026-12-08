@@ -115,8 +115,13 @@ export interface FastingSettings {
 /** Approved food list: the foods the agent swaps within, with scaling bounds and shopping info. */
 export interface MealPlanFoodRow {
   food_id: string;
+  /** English only (Bulgarian names live in name_bg); plans and the shopping list show it. */
   name_en: string;
   name_bg: string | null;
+  /** The general name the quiz shows (0011); null: name_en. */
+  quiz_en: string | null;
+  /** false: plans may use the food but the quiz doesn't list it (0011). */
+  in_quiz: boolean;
   role: FoodRole;
   vegetarian: boolean;
   is_treat: boolean;

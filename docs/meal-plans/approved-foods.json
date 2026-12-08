@@ -1,10 +1,12 @@
 {
-  "_about": "Approved food list for meal plans (meal_plan_foods), approved by the owner on 2026-12-08 as drafted; seeded by build-approved-seed.mjs. status: w1 = used in W1 (row in food-map.json), new = proposed swap (row below, inserted by the seed), pending = USDA lookup still to do. role drives swaps (same role only) and scaling (categories.md); minG/maxG/stepG bound and round scaled grams; unitG/unitEn name one piece; shopByCount makes the shopping list count pieces; group is the shopping-list section; tags feed the food rules and the quiz food groups (oily_fish, legume, whole_grain, nuts, dairy, eggs; vegetables and fruit come from the role).",
+  "_about": "Approved food list for meal plans (meal_plan_foods), approved by the owner on 2026-12-08 as drafted; seeded by build-approved-seed.mjs. status: w1 = used in W1 (row in food-map.json), new = proposed swap (row below, inserted by the seed), pending = USDA lookup still to do. role drives swaps (same role only) and scaling (categories.md); minG/maxG/stepG bound and round scaled grams; unitG/unitEn name one piece; shopByCount makes the shopping list count pieces; group is the shopping-list section; quizEn is the general name the quiz shows (no state notes, countable foods in the plural); inQuiz false keeps a food out of the quiz but in plans; nameEn is English only (Bulgarian names live in nameBg); tags feed the food rules and the quiz food groups (oily_fish, legume, whole_grain, nuts, dairy, eggs; vegetables and fruit come from the role).",
   "status": "approved (owner, 2026-12-08)",
   "foods": {
     "egg": {
       "status": "w1",
       "nameEn": "Egg",
+      "quizEn": "Eggs",
+      "inQuiz": true,
       "nameBg": "Яйце",
       "role": "protein",
       "vegetarian": true,
@@ -27,6 +29,8 @@
     "skyr": {
       "status": "w1",
       "nameEn": "Skyr (plain)",
+      "quizEn": "Skyr",
+      "inQuiz": true,
       "nameBg": "Скир",
       "role": "protein",
       "vegetarian": true,
@@ -49,6 +53,8 @@
     "strained_yogurt": {
       "status": "w1",
       "nameEn": "Strained yogurt (2 %)",
+      "quizEn": "Strained yogurt",
+      "inQuiz": true,
       "nameBg": "Цедено кисело мляко (2 %)",
       "role": "protein",
       "vegetarian": true,
@@ -71,6 +77,8 @@
     "cottage_cheese": {
       "status": "new",
       "nameEn": "Cottage cheese (1 %)",
+      "quizEn": "Cottage cheese",
+      "inQuiz": true,
       "nameBg": "Извара",
       "role": "protein",
       "vegetarian": true,
@@ -115,6 +123,8 @@
     "tofu_firm": {
       "status": "new",
       "nameEn": "Firm tofu",
+      "quizEn": "Tofu",
+      "inQuiz": true,
       "nameBg": "Тофу",
       "role": "protein",
       "vegetarian": true,
@@ -157,6 +167,8 @@
     "chicken_breast": {
       "status": "w1",
       "nameEn": "Chicken breast (skinless)",
+      "quizEn": "Chicken breast",
+      "inQuiz": true,
       "nameBg": "Пилешко филе",
       "role": "protein",
       "vegetarian": false,
@@ -179,6 +191,8 @@
     "turkey_breast": {
       "status": "pending",
       "nameEn": "Turkey breast",
+      "quizEn": "Turkey breast",
+      "inQuiz": true,
       "nameBg": "Пуешко филе",
       "role": "protein",
       "vegetarian": false,
@@ -199,6 +213,8 @@
     "beef_lean": {
       "status": "pending",
       "nameEn": "Lean beef mince (90/10)",
+      "quizEn": "Beef mince",
+      "inQuiz": true,
       "nameBg": "Постна телешка кайма",
       "role": "protein",
       "vegetarian": false,
@@ -219,6 +235,8 @@
     "hake": {
       "status": "w1",
       "nameEn": "Hake",
+      "quizEn": "Hake",
+      "inQuiz": true,
       "nameBg": "Хек",
       "role": "protein",
       "vegetarian": false,
@@ -242,6 +260,8 @@
     "cod": {
       "status": "new",
       "nameEn": "Cod",
+      "quizEn": "Cod",
+      "inQuiz": true,
       "nameBg": "Треска",
       "role": "protein",
       "vegetarian": false,
@@ -287,6 +307,8 @@
     "pangasius": {
       "status": "w1",
       "nameEn": "Pangasius",
+      "quizEn": "Pangasius",
+      "inQuiz": true,
       "nameBg": "Пангасиус",
       "role": "protein",
       "vegetarian": false,
@@ -310,6 +332,8 @@
     "sea_bream": {
       "status": "w1",
       "nameEn": "Sea bream",
+      "quizEn": "Sea bream",
+      "inQuiz": true,
       "nameBg": "Ципура",
       "role": "protein",
       "vegetarian": false,
@@ -333,6 +357,8 @@
     "sea_bass": {
       "status": "w1",
       "nameEn": "Sea bass",
+      "quizEn": "Sea bass",
+      "inQuiz": true,
       "nameBg": "Лаврак",
       "role": "protein",
       "vegetarian": false,
@@ -356,6 +382,8 @@
     "salmon": {
       "status": "w1",
       "nameEn": "Salmon",
+      "quizEn": "Salmon",
+      "inQuiz": true,
       "nameBg": "Сьомга",
       "role": "protein",
       "vegetarian": false,
@@ -379,6 +407,8 @@
     "trout": {
       "status": "new",
       "nameEn": "Trout",
+      "quizEn": "Trout",
+      "inQuiz": true,
       "nameBg": "Пъстърва",
       "role": "protein",
       "vegetarian": false,
@@ -424,6 +454,8 @@
     "mackerel": {
       "status": "w1",
       "nameEn": "Mackerel",
+      "quizEn": "Mackerel",
+      "inQuiz": true,
       "nameBg": "Скумрия",
       "role": "protein",
       "vegetarian": false,
@@ -447,6 +479,8 @@
     "smoked_salmon": {
       "status": "w1",
       "nameEn": "Smoked salmon",
+      "quizEn": "Smoked salmon",
+      "inQuiz": true,
       "nameBg": "Пушена сьомга",
       "role": "protein",
       "vegetarian": false,
@@ -470,6 +504,8 @@
     "shrimp": {
       "status": "w1",
       "nameEn": "Shrimp",
+      "quizEn": "Shrimp",
+      "inQuiz": true,
       "nameBg": "Скариди",
       "role": "protein",
       "vegetarian": false,
@@ -492,6 +528,8 @@
     "mussels": {
       "status": "new",
       "nameEn": "Mussels",
+      "quizEn": "Mussels",
+      "inQuiz": true,
       "nameBg": "Миди",
       "role": "protein",
       "vegetarian": false,
@@ -552,6 +590,8 @@
     "protein_bar": {
       "status": "w1",
       "nameEn": "Protein bar",
+      "quizEn": "Protein bars",
+      "inQuiz": false,
       "nameBg": "Протеиново блокче",
       "role": "protein",
       "vegetarian": true,
@@ -573,6 +613,8 @@
     "oats": {
       "status": "w1",
       "nameEn": "Oats",
+      "quizEn": "Oats",
+      "inQuiz": true,
       "nameBg": "Овесени ядки",
       "role": "carb",
       "vegetarian": true,
@@ -596,6 +638,8 @@
     "rice_cooked": {
       "status": "w1",
       "nameEn": "White rice (cooked)",
+      "quizEn": "White rice",
+      "inQuiz": true,
       "nameBg": "Бял ориз (сварен)",
       "role": "carb",
       "vegetarian": true,
@@ -618,6 +662,8 @@
     "basmati_cooked": {
       "status": "w1",
       "nameEn": "Basmati rice (cooked)",
+      "quizEn": "Basmati rice",
+      "inQuiz": true,
       "nameBg": "Басмати ориз (сварен)",
       "role": "carb",
       "vegetarian": true,
@@ -640,6 +686,8 @@
     "quinoa_cooked": {
       "status": "new",
       "nameEn": "Quinoa (cooked)",
+      "quizEn": "Quinoa",
+      "inQuiz": true,
       "nameBg": "Киноа (сварена)",
       "role": "carb",
       "vegetarian": true,
@@ -681,6 +729,8 @@
     "bulgur_cooked": {
       "status": "pending",
       "nameEn": "Bulgur (cooked)",
+      "quizEn": "Bulgur",
+      "inQuiz": true,
       "nameBg": "Булгур (сварен)",
       "role": "carb",
       "vegetarian": true,
@@ -702,6 +752,8 @@
     "potato_boiled": {
       "status": "w1",
       "nameEn": "Potatoes (boiled)",
+      "quizEn": "Potatoes",
+      "inQuiz": true,
       "nameBg": "Картофи (варени)",
       "role": "carb",
       "vegetarian": true,
@@ -724,6 +776,8 @@
     "sweet_potato": {
       "status": "new",
       "nameEn": "Sweet potato (baked)",
+      "quizEn": "Sweet potatoes",
+      "inQuiz": true,
       "nameBg": "Сладък картоф (печен)",
       "role": "carb",
       "vegetarian": true,
@@ -776,6 +830,8 @@
     "pasta_dry": {
       "status": "w1",
       "nameEn": "Pasta",
+      "quizEn": "Pasta",
+      "inQuiz": true,
       "nameBg": "Паста",
       "role": "carb",
       "vegetarian": true,
@@ -797,6 +853,8 @@
     "red_beans": {
       "status": "w1",
       "nameEn": "Red kidney beans (canned, drained)",
+      "quizEn": "Red kidney beans",
+      "inQuiz": true,
       "nameBg": "Червен боб (консерва, отцеден)",
       "role": "carb",
       "vegetarian": true,
@@ -819,6 +877,8 @@
     "lentils_cooked": {
       "status": "new",
       "nameEn": "Lentils (cooked)",
+      "quizEn": "Lentils",
+      "inQuiz": true,
       "nameBg": "Леща (сварена)",
       "role": "carb",
       "vegetarian": true,
@@ -864,6 +924,8 @@
     "chickpeas_cooked": {
       "status": "new",
       "nameEn": "Chickpeas (cooked)",
+      "quizEn": "Chickpeas",
+      "inQuiz": true,
       "nameBg": "Нахут (сварен)",
       "role": "carb",
       "vegetarian": true,
@@ -905,6 +967,8 @@
     "tortilla": {
       "status": "w1",
       "nameEn": "Tortilla",
+      "quizEn": "Tortillas",
+      "inQuiz": true,
       "nameBg": "Тортила",
       "role": "carb",
       "vegetarian": true,
@@ -925,6 +989,8 @@
     "rye_sourdough": {
       "status": "w1",
       "nameEn": "Rye sourdough bread",
+      "quizEn": "Rye bread",
+      "inQuiz": true,
       "nameBg": "Ръжен хляб с квас",
       "role": "carb",
       "vegetarian": true,
@@ -947,6 +1013,8 @@
     "rice_cake": {
       "status": "w1",
       "nameEn": "Rice cake",
+      "quizEn": "Rice cakes",
+      "inQuiz": true,
       "nameBg": "Оризовка",
       "role": "carb",
       "vegetarian": true,
@@ -969,6 +1037,8 @@
     "rusk": {
       "status": "w1",
       "nameEn": "Rusk (plain)",
+      "quizEn": "Rusks",
+      "inQuiz": true,
       "nameBg": "Сухар",
       "role": "carb",
       "vegetarian": true,
@@ -989,6 +1059,8 @@
     "whole_milk": {
       "status": "new",
       "nameEn": "Whole milk",
+      "quizEn": "Milk",
+      "inQuiz": true,
       "nameBg": "Прясно мляко (3 %)",
       "role": "carb",
       "vegetarian": true,
@@ -1026,6 +1098,8 @@
     "blueberries": {
       "status": "w1",
       "nameEn": "Blueberries",
+      "quizEn": "Blueberries",
+      "inQuiz": true,
       "nameBg": "Боровинки",
       "role": "fruit",
       "vegetarian": true,
@@ -1046,6 +1120,8 @@
     "raspberries": {
       "status": "w1",
       "nameEn": "Raspberries",
+      "quizEn": "Raspberries",
+      "inQuiz": true,
       "nameBg": "Малини",
       "role": "fruit",
       "vegetarian": true,
@@ -1066,6 +1142,8 @@
     "strawberries": {
       "status": "new",
       "nameEn": "Strawberries",
+      "quizEn": "Strawberries",
+      "inQuiz": true,
       "nameBg": "Ягоди",
       "role": "fruit",
       "vegetarian": true,
@@ -1140,6 +1218,8 @@
     "kiwi": {
       "status": "w1",
       "nameEn": "Kiwi",
+      "quizEn": "Kiwis",
+      "inQuiz": true,
       "nameBg": "Киви",
       "role": "fruit",
       "vegetarian": true,
@@ -1160,6 +1240,8 @@
     "banana": {
       "status": "w1",
       "nameEn": "Banana",
+      "quizEn": "Bananas",
+      "inQuiz": true,
       "nameBg": "Банан",
       "role": "fruit",
       "vegetarian": true,
@@ -1180,6 +1262,8 @@
     "apple": {
       "status": "new",
       "nameEn": "Apple",
+      "quizEn": "Apples",
+      "inQuiz": true,
       "nameBg": "Ябълка",
       "role": "fruit",
       "vegetarian": true,
@@ -1214,6 +1298,8 @@
     "pear": {
       "status": "new",
       "nameEn": "Pear",
+      "quizEn": "Pears",
+      "inQuiz": true,
       "nameBg": "Круша",
       "role": "fruit",
       "vegetarian": true,
@@ -1272,6 +1358,8 @@
     "orange": {
       "status": "new",
       "nameEn": "Orange",
+      "quizEn": "Oranges",
+      "inQuiz": true,
       "nameBg": "Портокал",
       "role": "fruit",
       "vegetarian": true,
@@ -1322,6 +1410,8 @@
     "avocado": {
       "status": "w1",
       "nameEn": "Avocado",
+      "quizEn": "Avocados",
+      "inQuiz": true,
       "nameBg": "Авокадо",
       "role": "fat",
       "vegetarian": true,
@@ -1342,6 +1432,8 @@
     "butter": {
       "status": "w1",
       "nameEn": "Butter",
+      "quizEn": "Butter",
+      "inQuiz": true,
       "nameBg": "Масло",
       "role": "fat",
       "vegetarian": true,
@@ -1365,6 +1457,8 @@
     "olive_oil": {
       "status": "new",
       "nameEn": "Extra virgin olive oil",
+      "quizEn": "Olive oil",
+      "inQuiz": true,
       "nameBg": "Зехтин (екстра върджин)",
       "role": "fat",
       "vegetarian": true,
@@ -1402,6 +1496,8 @@
     "mozzarella": {
       "status": "w1",
       "nameEn": "Mozzarella",
+      "quizEn": "Mozzarella",
+      "inQuiz": true,
       "nameBg": "Моцарела",
       "role": "fat",
       "vegetarian": true,
@@ -1423,7 +1519,9 @@
     },
     "sirene": {
       "status": "w1",
-      "nameEn": "Sirene (white brine cheese)",
+      "nameEn": "White brine cheese",
+      "quizEn": "White brine cheese",
+      "inQuiz": true,
       "nameBg": "Сирене",
       "role": "fat",
       "vegetarian": true,
@@ -1445,7 +1543,9 @@
     },
     "kashkaval": {
       "status": "w1",
-      "nameEn": "Kashkaval (yellow cheese)",
+      "nameEn": "Yellow cheese",
+      "quizEn": "Yellow cheese",
+      "inQuiz": true,
       "nameBg": "Кашкавал",
       "role": "fat",
       "vegetarian": true,
@@ -1468,6 +1568,8 @@
     "parmesan": {
       "status": "w1",
       "nameEn": "Parmesan (grated)",
+      "quizEn": "Parmesan",
+      "inQuiz": true,
       "nameBg": "Пармезан (настърган)",
       "role": "fat",
       "vegetarian": true,
@@ -1490,6 +1592,8 @@
     "almonds": {
       "status": "w1",
       "nameEn": "Almonds",
+      "quizEn": "Almonds",
+      "inQuiz": true,
       "nameBg": "Бадеми",
       "role": "fat",
       "vegetarian": true,
@@ -1512,6 +1616,8 @@
     "cashews": {
       "status": "w1",
       "nameEn": "Cashews",
+      "quizEn": "Cashews",
+      "inQuiz": true,
       "nameBg": "Кашу",
       "role": "fat",
       "vegetarian": true,
@@ -1534,6 +1640,8 @@
     "walnuts": {
       "status": "new",
       "nameEn": "Walnuts",
+      "quizEn": "Walnuts",
+      "inQuiz": true,
       "nameBg": "Орехи",
       "role": "fat",
       "vegetarian": true,
@@ -1595,6 +1703,8 @@
     "peanut_butter": {
       "status": "new",
       "nameEn": "Peanut butter (100 % peanuts)",
+      "quizEn": "Peanut butter",
+      "inQuiz": true,
       "nameBg": "Фъстъчено масло (100 % фъстъци)",
       "role": "fat",
       "vegetarian": true,
@@ -1640,6 +1750,8 @@
     "dark_chocolate_80": {
       "status": "w1",
       "nameEn": "Dark chocolate (80 %)",
+      "quizEn": "Dark chocolate",
+      "inQuiz": true,
       "nameBg": "Черен шоколад (80 %)",
       "role": "fat",
       "vegetarian": true,
@@ -1660,6 +1772,8 @@
     "ice_cream": {
       "status": "new",
       "nameEn": "Ice cream (vanilla, no palm oil)",
+      "quizEn": "Ice cream",
+      "inQuiz": true,
       "nameBg": "Сладолед (ванилия, без палмово масло)",
       "role": "treat",
       "vegetarian": true,
@@ -1699,6 +1813,8 @@
     "tomato_sauce": {
       "status": "w1",
       "nameEn": "Tomato sauce (passata)",
+      "quizEn": "Tomato sauce",
+      "inQuiz": true,
       "nameBg": "Доматен сос",
       "role": "veg",
       "vegetarian": true,
@@ -1720,6 +1836,8 @@
     "red_pepper": {
       "status": "w1",
       "nameEn": "Red pepper",
+      "quizEn": "Red peppers",
+      "inQuiz": true,
       "nameBg": "Червена чушка",
       "role": "veg",
       "vegetarian": true,
@@ -1740,6 +1858,8 @@
     "spinach": {
       "status": "w1",
       "nameEn": "Spinach",
+      "quizEn": "Spinach",
+      "inQuiz": true,
       "nameBg": "Спанак",
       "role": "veg",
       "vegetarian": true,
@@ -1760,6 +1880,8 @@
     "lettuce": {
       "status": "w1",
       "nameEn": "Lettuce",
+      "quizEn": "Lettuce",
+      "inQuiz": true,
       "nameBg": "Маруля",
       "role": "veg",
       "vegetarian": true,
@@ -1780,6 +1902,8 @@
     "tomato": {
       "status": "w1",
       "nameEn": "Tomato",
+      "quizEn": "Tomatoes",
+      "inQuiz": true,
       "nameBg": "Домат",
       "role": "veg",
       "vegetarian": true,
@@ -1800,6 +1924,8 @@
     "cucumber": {
       "status": "w1",
       "nameEn": "Cucumber",
+      "quizEn": "Cucumbers",
+      "inQuiz": true,
       "nameBg": "Краставица",
       "role": "veg",
       "vegetarian": true,
@@ -1820,6 +1946,8 @@
     "onion": {
       "status": "w1",
       "nameEn": "Onion",
+      "quizEn": "Onions",
+      "inQuiz": true,
       "nameBg": "Лук",
       "role": "veg",
       "vegetarian": true,
@@ -1840,6 +1968,8 @@
     "broccoli": {
       "status": "w1",
       "nameEn": "Broccoli",
+      "quizEn": "Broccoli",
+      "inQuiz": true,
       "nameBg": "Броколи",
       "role": "veg",
       "vegetarian": true,
@@ -1860,6 +1990,8 @@
     "beetroot": {
       "status": "w1",
       "nameEn": "Beetroot (cooked)",
+      "quizEn": "Beetroot",
+      "inQuiz": true,
       "nameBg": "Цвекло (варено)",
       "role": "veg",
       "vegetarian": true,
@@ -1880,6 +2012,8 @@
     "mushrooms": {
       "status": "w1",
       "nameEn": "Mushrooms",
+      "quizEn": "Mushrooms",
+      "inQuiz": true,
       "nameBg": "Гъби",
       "role": "veg",
       "vegetarian": true,
@@ -1900,6 +2034,8 @@
     "cabbage": {
       "status": "w1",
       "nameEn": "Cabbage",
+      "quizEn": "Cabbage",
+      "inQuiz": true,
       "nameBg": "Зеле",
       "role": "veg",
       "vegetarian": true,
@@ -1920,6 +2056,8 @@
     "carrot": {
       "status": "w1",
       "nameEn": "Carrot",
+      "quizEn": "Carrots",
+      "inQuiz": true,
       "nameBg": "Морков",
       "role": "veg",
       "vegetarian": true,
@@ -1940,6 +2078,8 @@
     "basil": {
       "status": "w1",
       "nameEn": "Basil",
+      "quizEn": "Basil",
+      "inQuiz": true,
       "nameBg": "Босилек",
       "role": "veg",
       "vegetarian": true,
@@ -1960,6 +2100,8 @@
     "garlic": {
       "status": "w1",
       "nameEn": "Garlic",
+      "quizEn": "Garlic",
+      "inQuiz": true,
       "nameBg": "Чесън",
       "role": "veg",
       "vegetarian": true,

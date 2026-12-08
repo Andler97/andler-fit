@@ -247,7 +247,10 @@ const ROLE_TITLES: Record<FoodRole, string> = {
 };
 const ROLE_ORDER: FoodRole[] = ['protein', 'carb', 'veg', 'fruit', 'fat', 'treat'];
 
-/** Approved foods a plan for this diet and category may use, grouped by role (the quiz's food pickers). */
+/**
+ * Approved foods a plan for this diet and category may use, grouped by role (the quiz's food pickers). Foods kept
+ * out of the quiz (`in_quiz`, e.g. protein bars) are left out, and each shows its general quiz name ("Eggs").
+ */
 export function quizFoods(
   book: FoodBook,
   diet: Diet,
@@ -258,8 +261,11 @@ export function quizFoods(
     role,
     title: ROLE_TITLES[role],
     foods: foods
-      .filter((f): f is FoodFacts & { approved: NonNullable<FoodFacts['approved']> } => canUse(f, role, diet, category))
-      .map((f) => ({ id: f.id, name: f.approved.nameEn }))
+      .filter(
+        (f): f is FoodFacts & { approved: NonNullable<FoodFacts['approved']> } =>
+          canUse(f, role, diet, category) && !!f.approved?.inQuiz,
+      )
+      .map((f) => ({ id: f.id, name: f.approved.quizEn ?? f.approved.nameEn }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   })).filter((g) => g.foods.length > 0);
 }
