@@ -7,6 +7,13 @@
       "runtimeArgs": ["expo", "start", "--web", "--port", "8081"],
       "env": { "NODE_OPTIONS": "--max-old-space-size=8192" },
       "port": 8081
+    },
+    {
+      "name": "web-clear",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--web", "--port", "8081", "--clear"],
+      "env": { "NODE_OPTIONS": "--max-old-space-size=8192" },
+      "port": 8081
     }
   ]
 }

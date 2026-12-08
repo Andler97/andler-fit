@@ -1,0 +1,261 @@
+// Meal plans (owner, 2026-12-07/08): data access for the Meal plans tab and the quiz. Plans are written only by
+// the `meal-plan` edge function (service role); the app reads its own rows and calls the function.
+import { supabase } from '@/lib/supabase';
+import { errorMessage } from '@/lib/errors';
+import { addDays, fromISODate, todayLocalISO } from '@/lib/dates';
+import { fmtNum } from '@/lib/food';
+import {
+  buildFoodBook,
+  canUse,
+  goalCategory,
+  scalePlan,
+  validatePlan,
+  type Diet,
+  type FoodBook,
+  type FoodFacts,
+  type FoodRole,
+  type PlanCategory,
+  type PlanDay,
+  type PlanItem,
+  type PlanTargets,
+  type QuizAnswers,
+} from '@/lib/meal-plan-core';
+import type { FoodRow, Goal, MealPlanFoodRow, MealPlanQuizRow, Sex, UserMealPlanRow } from '@/types/db';
+
+/** Shown before the first plan and from the plan screen (owner-approved, 2026-12-08). */
+export const DISCLAIMER =
+  "These meal plans are general guidance for healthy adults, not medical advice. If you're under 18, pregnant or breastfeeding, have or have had an eating disorder, or follow a diet for a medical condition, talk to your doctor before using them.";
+
+// ---------- loading ----------
+
+export interface MealPlanData {
+  goal: Goal | null;
+  category: PlanCategory | null;
+  /** The active goal's targets, rounded the way the function rounds them. */
+  targets: PlanTargets | null;
+  quiz: MealPlanQuizRow | null;
+  plan: UserMealPlanRow | null;
+  /** Category and diet pairs that have an approved baseline (clients only see approved ones). */
+  baselines: { category: PlanCategory; diet: Diet }[];
+  /** The newest approved baseline week per diet for the goal's category, to check its targets fit. */
+  baselineDays: Partial<Record<Diet, PlanDay[]>>;
+}
+
+export async function loadMealPlanData(uid: string): Promise<MealPlanData> {
+  const [goalRes, profileRes, quizRes, planRes, baseRes] = await Promise.all([
+    supabase.from('goals').select('*').eq('user_id', uid).eq('is_active', true).maybeSingle(),
+    supabase.from('profiles').select('sex').eq('id', uid).maybeSingle(),
+    supabase.from('meal_plan_quiz').select('*').eq('user_id', uid).maybeSingle(),
+    supabase.from('user_meal_plans').select('*').eq('user_id', uid).eq('is_active', true).maybeSingle(),
+    supabase.from('meal_plan_baselines').select('category, diet'),
+  ]);
+  for (const r of [goalRes, profileRes, quizRes, planRes, baseRes]) if (r.error) throw r.error;
+  const goal = (goalRes.data as Goal | null) ?? null;
+  const sex = (profileRes.data as { sex: Sex | null } | null)?.sex ?? null;
+  const category = goal ? goalCategory(goal) : null;
+  const baselines = (baseRes.data ?? []) as { category: PlanCategory; diet: Diet }[];
+
+  const baselineDays: Partial<Record<Diet, PlanDay[]>> = {};
+  if (category && baselines.some((b) => b.category === category)) {
+    const { data, error } = await supabase
+      .from('meal_plan_baselines')
+      .select('diet, version, days')
+      .eq('category', category)
+      .order('version', { ascending: false });
+    if (error) throw error;
+    for (const b of (data ?? []) as { diet: Diet; days: PlanDay[] }[]) baselineDays[b.diet] ??= b.days;
+  }
+  return {
+    goal,
+    category,
+    targets: goal ? targetsFor(goal, sex) : null,
+    quiz: (quizRes.data as MealPlanQuizRow | null) ?? null,
+    plan: (planRes.data as UserMealPlanRow | null) ?? null,
+    baselines,
+    baselineDays,
+  };
+}
+
+/**
+ * Whether the baseline week can be scaled to these targets within the owner's rules (the same check the
+ * function runs before calling the AI). W1 reaches about 2,100 kcal; above that the plan is "coming soon".
+ */
+export function baselineFits(
+  book: FoodBook,
+  days: PlanDay[],
+  targets: PlanTargets,
+  category: PlanCategory,
+  diet: Diet,
+): boolean {
+  const scaled = scalePlan(book, days, targets, category);
+  return validatePlan({ book, days: scaled, targets, category, diet }).ok;
+}
+
+/** Same numbers the function scales to (meal-plan/index.ts, loadContext). */
+export function targetsFor(goal: Goal, sex: Sex | null): PlanTargets | null {
+  if (goal.daily_calorie_target == null) return null;
+  return {
+    kcal: Math.round(Number(goal.daily_calorie_target)),
+    protein_g: Math.round(Number(goal.protein_g ?? 0)),
+    carbs_g: Math.round(Number(goal.carbs_g ?? 0)),
+    fat_g: Math.round(Number(goal.fat_g ?? 0)),
+    floor_kcal: sex === 'male' ? 1500 : 1200,
+  };
+}
+
+export function sameTargets(a: PlanTargets, b: PlanTargets): boolean {
+  return (['kcal', 'protein_g', 'carbs_g', 'fat_g', 'floor_kcal'] as const).every((k) => Number(a[k]) === Number(b[k]));
+}
+
+export interface PlanFoods {
+  book: FoodBook;
+  /** Full `foods` rows, for logging a meal to the diary. */
+  rows: ReadonlyMap<string, FoodRow>;
+  approved: MealPlanFoodRow[];
+}
+
+type ApprovedWithFood = MealPlanFoodRow & { food: FoodRow | null };
+let approvedCache: Promise<{ approved: MealPlanFoodRow[]; rows: FoodRow[] }> | null = null;
+
+async function loadApproved(): Promise<{ approved: MealPlanFoodRow[]; rows: FoodRow[] }> {
+  const { data, error } = await supabase.from('meal_plan_foods').select('*, food:foods(*)');
+  if (error) throw error;
+  const list = (data ?? []) as ApprovedWithFood[];
+  return {
+    approved: list.map(({ food: _food, ...a }) => a),
+    rows: list.flatMap((a) => (a.food ? [a.food] : [])),
+  };
+}
+
+/**
+ * The approved list (cached for the session) plus any other foods a plan uses (the agent's picks outside the
+ * list, which carry a reason).
+ */
+export async function loadPlanFoods(ids: string[] = []): Promise<PlanFoods> {
+  approvedCache ??= loadApproved().catch((e) => {
+    approvedCache = null;
+    throw e;
+  });
+  const { approved, rows } = await approvedCache;
+  const have = new Set(rows.map((r) => r.id));
+  const missing = [...new Set(ids)].filter((id) => !have.has(id));
+  let extra: FoodRow[] = [];
+  if (missing.length) {
+    const { data, error } = await supabase.from('foods').select('*').in('id', missing);
+    if (error) throw error;
+    extra = (data ?? []) as FoodRow[];
+  }
+  const all = [...rows, ...extra];
+  return { book: buildFoodBook(all, approved), rows: new Map(all.map((r) => [r.id, r])), approved };
+}
+
+// ---------- the meal-plan function ----------
+
+export type MealPlanAnswer =
+  | { status: 'ok'; plan: UserMealPlanRow }
+  | { status: 'unsupported'; reason: 'baseline' | 'targets'; category: PlanCategory; diet?: Diet; kcal?: number }
+  | { status: 'failed'; error: string }
+  | { status: 'category_changed'; category: PlanCategory }
+  | { status: 'none' };
+
+async function invokeMealPlan(body: Record<string, unknown>): Promise<MealPlanAnswer> {
+  const { data, error } = await supabase.functions.invoke<MealPlanAnswer | { error?: string }>('meal-plan', { body });
+  if (error) {
+    // FunctionsHttpError carries the Response; the function puts its reason in `{ error }` (e.g. the daily limit).
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx instanceof Response) {
+      const j = await ctx.json().catch(() => null);
+      if (j?.error) throw new Error(String(j.error));
+    }
+    throw new Error(errorMessage(error, 'Could not reach the meal-plan service.'));
+  }
+  if (!data || !('status' in data)) {
+    throw new Error((data as { error?: string } | null)?.error ?? 'The meal-plan service returned no data.');
+  }
+  return data;
+}
+
+/** Saves the quiz and makes a new plan (the AI step; 3 a day). Can take up to two minutes. */
+export function generatePlan(quiz: QuizAnswers): Promise<MealPlanAnswer> {
+  return invokeMealPlan({ action: 'generate', quiz });
+}
+
+/** Rescales the active plan to the current goal targets (no AI). */
+export function rescalePlan(): Promise<MealPlanAnswer> {
+  return invokeMealPlan({ action: 'rescale' });
+}
+
+// ---------- week ----------
+
+/** Monday … Sunday of the week holding `today`; plan day N falls on the N-th of them. */
+export function weekDays(today = todayLocalISO()): string[] {
+  const d = fromISODate(today) ?? new Date();
+  const monday = addDays(today, -((d.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+// ---------- display ----------
+
+const FRACTIONS: Record<string, string> = { '0.25': '¼', '0.5': '½', '0.75': '¾' };
+const NO_PLURAL = new Set(['tsp', 'tbsp']);
+
+/** "2", "½", "1½", or null when the count isn't a whole or quarter number. */
+function countText(n: number): string | null {
+  const q = Math.round(n * 4) / 4;
+  if (q <= 0 || Math.abs(q - n) > 0.06) return null;
+  const whole = Math.floor(q);
+  const frac = FRACTIONS[String(q - whole)] ?? '';
+  return `${whole || ''}${frac}` || null;
+}
+
+/** "2 eggs · 110 g", "½ avocado · 60 g", "1 tsp · 5 g", or "150 g". */
+export function planAmount(book: FoodBook, item: Pick<PlanItem, 'food_id' | 'grams'>): string {
+  const grams = `${fmtNum(item.grams)} g`;
+  const a = book.get(item.food_id)?.approved;
+  if (!a?.unitG || !a.unitEn) return grams;
+  const n = item.grams / a.unitG;
+  const count = countText(n);
+  if (!count) return grams;
+  const unit = n > 1 && !NO_PLURAL.has(a.unitEn) ? `${a.unitEn}s` : a.unitEn;
+  return `${count} ${unit} · ${grams}`;
+}
+
+/**
+ * The coach's note for an item ("boiled, unlimited", "slow-fried with onion…"). Notes with a number ("3 eggs")
+ * describe the baseline's amount, which scaling changes, so they're shown only for vegetables (fixed amounts).
+ */
+export function planNote(item: PlanItem): string | null {
+  const note = item.label?.en?.trim();
+  if (!note) return null;
+  if (item.role !== 'veg' && /[\d¼½¾]/.test(note)) return null;
+  return note;
+}
+
+// ---------- quiz ----------
+
+const ROLE_TITLES: Record<FoodRole, string> = {
+  protein: 'Protein',
+  carb: 'Carbs',
+  veg: 'Vegetables',
+  fruit: 'Fruit',
+  fat: 'Fats',
+  treat: 'Treats',
+};
+const ROLE_ORDER: FoodRole[] = ['protein', 'carb', 'veg', 'fruit', 'fat', 'treat'];
+
+/** Approved foods a plan for this diet and category may use, grouped by role (the quiz's food pickers). */
+export function quizFoods(
+  book: FoodBook,
+  diet: Diet,
+  category: PlanCategory,
+): { role: FoodRole; title: string; foods: { id: string; name: string }[] }[] {
+  const foods = [...book.values()];
+  return ROLE_ORDER.map((role) => ({
+    role,
+    title: ROLE_TITLES[role],
+    foods: foods
+      .filter((f): f is FoodFacts & { approved: NonNullable<FoodFacts['approved']> } => canUse(f, role, diet, category))
+      .map((f) => ({ id: f.id, name: f.approved.nameEn }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  })).filter((g) => g.foods.length > 0);
+}

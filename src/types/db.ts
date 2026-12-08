@@ -166,7 +166,8 @@ export interface UserMealPlanRow {
   category: PlanCategory;
   diet: Diet;
   targets: PlanTargets;
-  plan: { days: PlanDay[] };
+  /** `days` is the scaled week; `source_days` the same week before scaling (rescales start from it). */
+  plan: { days: PlanDay[]; source_days?: PlanDay[] };
   source: 'agent' | 'fallback';
   validation: PlanValidation;
   /** What the agent changed and why, in English. */

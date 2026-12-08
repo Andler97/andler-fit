@@ -294,6 +294,35 @@ export function SelectSheet({
   );
 }
 
+/** Bottom sheet with a title and any content (pop-ups, notices). */
+export function Sheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.sheetRoot}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <IconButton icon="close" variant="plain" label="Close" onPress={onClose} />
+          </View>
+          <View style={{ paddingHorizontal: space.sm }}>{children}</View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**

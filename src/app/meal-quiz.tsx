@@ -1,0 +1,387 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Card, IconButton, Ionicons, Pill, ProgressBar, Screen, SectionTitle } from '@/components/kit';
+import { useAuth } from '@/providers/auth';
+import { errorMessage } from '@/lib/errors';
+import {
+  DISCLAIMER,
+  generatePlan,
+  loadMealPlanData,
+  loadPlanFoods,
+  quizFoods,
+  type MealPlanAnswer,
+} from '@/lib/meal-plans';
+import {
+  categoryLabel,
+  FREQUENCIES,
+  QUIZ_FOOD_GROUPS,
+  type Diet,
+  type FoodBook,
+  type FoodGroupKey,
+  type Frequency,
+  type PlanCategory,
+} from '@/lib/meal-plan-core';
+import { colors, radius, space } from '@/lib/theme';
+
+type Step = 'diet' | 'likes' | 'dislikes' | 'groups' | 'disclaimer';
+type Result = { title: string; message: string; retry: boolean };
+
+const DIET_OPTIONS: { key: Diet; label: string; hint: string }[] = [
+  { key: 'omnivore', label: 'Omnivore', hint: 'Meat, fish, eggs and dairy' },
+  { key: 'vegetarian', label: 'Vegetarian', hint: 'Eggs and dairy, no meat or fish' },
+];
+
+interface Loaded {
+  book: FoodBook;
+  category: PlanCategory;
+  /** Diets with an approved baseline for this category. */
+  diets: Diet[];
+  /** No quiz yet: this is the first plan, so the disclaimer comes before it. */
+  firstTime: boolean;
+}
+
+/** The meal-plan quiz (owner, 2026-12-08): diet, liked and disliked foods, how often food groups are eaten. */
+export default function MealQuiz() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const uid = session?.user.id;
+
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>('diet');
+  const [diet, setDiet] = useState<Diet>('omnivore');
+  const [likes, setLikes] = useState<string[]>([]);
+  const [dislikes, setDislikes] = useState<string[]>([]);
+  const [groups, setGroups] = useState<Partial<Record<FoodGroupKey, Frequency>>>({});
+  const [making, setMaking] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!uid) return;
+    let live = true;
+    (async () => {
+      try {
+        const [data, foods] = await Promise.all([loadMealPlanData(uid), loadPlanFoods()]);
+        if (!live) return;
+        if (!data.category) {
+          setLoadError('Set your goal first.');
+          return;
+        }
+        const q = data.quiz;
+        if (q) {
+          setDiet(q.diet);
+          setLikes(q.go_to_foods);
+          setDislikes(q.disliked_foods);
+          setGroups(q.food_groups as Partial<Record<FoodGroupKey, Frequency>>);
+        }
+        setLoaded({
+          book: foods.book,
+          category: data.category,
+          diets: data.baselines.filter((b) => b.category === data.category).map((b) => b.diet),
+          firstTime: !q,
+        });
+      } catch (e) {
+        if (live) setLoadError(errorMessage(e, 'Could not load the quiz.'));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [uid]);
+
+  const steps: Step[] = ['diet', 'likes', 'dislikes', 'groups', ...(loaded?.firstTime ? (['disclaimer'] as Step[]) : [])];
+  const index = steps.indexOf(step);
+  const last = index === steps.length - 1;
+  const groupList = QUIZ_FOOD_GROUPS.filter((g) => diet === 'omnivore' || !g.omnivoreOnly);
+
+  const pickDiet = (next: Diet) => {
+    setDiet(next);
+    if (!loaded) return;
+    // Meat and fish picks don't apply to a vegetarian week.
+    const allowed = new Set(quizFoods(loaded.book, next, loaded.category).flatMap((g) => g.foods.map((f) => f.id)));
+    setLikes((l) => l.filter((id) => allowed.has(id)));
+    setDislikes((l) => l.filter((id) => allowed.has(id)));
+  };
+
+  const toggle = (list: 'likes' | 'dislikes', id: string) => {
+    if (list === 'likes') {
+      setLikes((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+      setDislikes((l) => l.filter((x) => x !== id));
+    } else {
+      setDislikes((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+      setLikes((l) => l.filter((x) => x !== id));
+    }
+  };
+
+  const submit = async () => {
+    if (!loaded) return;
+    setMaking(true);
+    setResult(null);
+    const food_groups = Object.fromEntries(
+      Object.entries(groups).filter(([k]) => groupList.some((g) => g.key === k)),
+    ) as Partial<Record<FoodGroupKey, Frequency>>;
+    let next: Result | null = null;
+    try {
+      const answer = await generatePlan({ diet, go_to_foods: likes, disliked_foods: dislikes, food_groups });
+      if (answer.status === 'ok') {
+        if (mounted.current) router.back();
+        return;
+      }
+      next = resultFor(answer, diet);
+    } catch (e) {
+      next = { title: "We couldn't make your plan", message: errorMessage(e), retry: true };
+    }
+    if (!mounted.current) return;
+    setMaking(false);
+    setResult(next);
+  };
+
+  const next = () => (last ? submit() : setStep(steps[index + 1]));
+  const back = () => (index > 0 ? setStep(steps[index - 1]) : router.back());
+
+  const header = (
+    <View style={st.header}>
+      <IconButton icon="close" label="Close" onPress={() => router.back()} />
+      <View style={{ alignItems: 'center' }}>
+        <Text style={st.title}>Meal plan quiz</Text>
+        {loaded && !making && !result ? (
+          <Text style={st.subtitle}>
+            Step {index + 1} of {steps.length}
+          </Text>
+        ) : null}
+      </View>
+      <View style={{ width: 40 }} />
+    </View>
+  );
+
+  if (loadError || !loaded) {
+    return (
+      <Screen>
+        {header}
+        <View style={st.center}>
+          {loadError ? <Text style={st.error}>{loadError}</Text> : <ActivityIndicator color={colors.muted} />}
+        </View>
+      </Screen>
+    );
+  }
+
+  if (making) {
+    return (
+      <Screen>
+        {header}
+        <View style={st.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[st.h2, { marginTop: space.lg, textAlign: 'center' }]}>Making your plan</Text>
+          <Text style={[st.lead, { textAlign: 'center' }]}>
+            We're adapting the coach's week to your answers and targets. This can take up to two minutes.
+          </Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (result) {
+    return (
+      <Screen>
+        {header}
+        <View style={st.center}>
+          <Ionicons name={result.retry ? 'alert-circle-outline' : 'time-outline'} size={44} color={colors.muted} />
+          <Text style={[st.h2, { marginTop: space.md, textAlign: 'center' }]}>{result.title}</Text>
+          <Text style={[st.lead, { textAlign: 'center' }]}>{result.message}</Text>
+        </View>
+        <View style={[st.footer, { paddingBottom: insets.bottom + space.md }]}>
+          {result.retry ? (
+            <View style={{ flex: 1 }}>
+              <Button
+                title="Back to the quiz"
+                variant="secondary"
+                onPress={() => {
+                  setResult(null);
+                  setStep('dislikes');
+                }}
+              />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }}>
+            <Button title="Close" onPress={() => router.back()} />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
+
+  const label = categoryLabel(loaded.category);
+  const foods = quizFoods(loaded.book, diet, loaded.category);
+
+  return (
+    <Screen>
+      {header}
+      <View style={{ marginTop: space.sm }}>
+        <ProgressBar progress={(index + 1) / steps.length} />
+      </View>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingVertical: space.lg }}
+        showsVerticalScrollIndicator={false}
+      >
+        {step === 'diet' ? (
+          <>
+            <Text style={st.h2}>What do you eat?</Text>
+            <Text style={st.lead}>Your {label.toLowerCase()} plan follows your goal. Tell us how you eat.</Text>
+            {DIET_OPTIONS.map((o) => {
+              const active = diet === o.key;
+              return (
+                <Pressable
+                  key={o.key}
+                  onPress={() => pickDiet(o.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  style={[st.option, active && { borderColor: colors.primary }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={st.optionLabel}>{o.label}</Text>
+                    <Text style={st.muted}>{o.hint}</Text>
+                  </View>
+                  <Ionicons
+                    name={active ? 'radio-button-on' : 'radio-button-off'}
+                    size={22}
+                    color={active ? colors.primary : colors.muted}
+                  />
+                </Pressable>
+              );
+            })}
+            {!loaded.diets.includes(diet) ? (
+              <Text style={[st.muted, { marginTop: space.sm }]}>
+                {diet === 'vegetarian' ? 'Vegetarian' : 'These'} {label.toLowerCase()} plans are coming soon. You can
+                still save your answers.
+              </Text>
+            ) : null}
+          </>
+        ) : null}
+
+        {step === 'likes' || step === 'dislikes' ? (
+          <>
+            <Text style={st.h2}>{step === 'likes' ? 'Foods you like' : "Foods you don't eat"}</Text>
+            <Text style={st.lead}>
+              {step === 'likes'
+                ? "Pick a few you'd happily eat often. We'll work them in where they fit."
+                : "We'll replace these everywhere in your week."}
+            </Text>
+            {foods.map((g) => (
+              <View key={g.role}>
+                <SectionTitle>{g.title}</SectionTitle>
+                <View style={st.wrap}>
+                  {g.foods.map((f) => (
+                    <Pill
+                      key={f.id}
+                      label={f.name}
+                      active={(step === 'likes' ? likes : dislikes).includes(f.id)}
+                      onPress={() => toggle(step, f.id)}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
+
+        {step === 'groups' ? (
+          <>
+            <Text style={st.h2}>How often do you eat these?</Text>
+            <Text style={st.lead}>Whatever you eat rarely, your week will have more of.</Text>
+            {groupList.map((g) => (
+              <View key={g.key} style={{ marginTop: space.md }}>
+                <Text style={st.optionLabel}>{g.label}</Text>
+                <View style={[st.wrap, { marginTop: space.xs }]}>
+                  {FREQUENCIES.map((f) => (
+                    <Pill
+                      key={f.key}
+                      label={f.label}
+                      active={groups[g.key] === f.key}
+                      onPress={() => setGroups((x) => ({ ...x, [g.key]: f.key }))}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
+
+        {step === 'disclaimer' ? (
+          <>
+            <Text style={st.h2}>Before you start</Text>
+            <Card style={{ marginTop: space.md }}>
+              <Text style={st.body}>{DISCLAIMER}</Text>
+            </Card>
+          </>
+        ) : null}
+      </ScrollView>
+
+      <View style={[st.footer, { paddingBottom: insets.bottom + space.md }]}>
+        <View style={{ flex: 1 }}>
+          <Button title={index === 0 ? 'Cancel' : 'Back'} variant="secondary" onPress={back} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button title={step === 'disclaimer' ? 'I understand' : last ? 'Make my plan' : 'Next'} onPress={next} />
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+function resultFor(answer: Exclude<MealPlanAnswer, { status: 'ok' }>, diet: Diet): Result {
+  const saved = 'We saved your answers.';
+  if (answer.status === 'unsupported') {
+    const label = categoryLabel(answer.category).toLowerCase();
+    if (answer.reason === 'targets') {
+      return {
+        title: 'Coming soon',
+        message: `Your daily target of ${answer.kcal ?? ''} kcal is above what the ${label} plan covers for now. Plans for higher targets are coming soon. ${saved}`,
+        retry: false,
+      };
+    }
+    return {
+      title: 'Coming soon',
+      message: `${diet === 'vegetarian' ? 'Vegetarian' : 'These'} ${label} plans are coming soon. ${saved}`,
+      retry: false,
+    };
+  }
+  if (answer.status === 'failed') return { title: "We couldn't make your plan", message: answer.error, retry: true };
+  return { title: "We couldn't make your plan", message: 'Please try again.', retry: true };
+}
+
+const st = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
+  title: { fontSize: 18, fontWeight: '800', color: colors.text },
+  subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
+  h2: { fontSize: 24, fontWeight: '800', color: colors.text },
+  lead: { fontSize: 15, color: colors.muted, marginTop: space.xs, marginBottom: space.md, lineHeight: 21 },
+  body: { fontSize: 15, color: colors.text, lineHeight: 22 },
+  muted: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  error: { color: colors.danger, textAlign: 'center' },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: space.md,
+    marginBottom: space.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  optionLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  footer: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+});
