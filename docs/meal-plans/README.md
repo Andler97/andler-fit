@@ -18,6 +18,26 @@ to it: omnivore ✅, vegetarian ✅, lactose-free and allergen-free plans not ye
 | `examples/W1-weight-loss-1500.json` | The same plan as data (EN + BG names, grams per item, tips): the shape every baseline has |
 | `food-values.json` | Approximate per-100 g values and a scaling `role` per food, used by the checker |
 | `check-plan.mjs` | Prints per-meal and per-day kcal and macros for a plan JSON, flags misses against a target |
+| `food-map.json` | W1's food keys mapped to real `foods` rows (USDA SR Legacy, or hand-set generics USDA lacks) |
+| `w1-plan.mjs` | W1 resolved to those rows (mixed veg split, overrides applied); shared by the two scripts below |
+| `build-w1-seed.mjs` | Re-checks W1 with the real per-100 g values; `--write` writes migration `0009_seed_w1.sql` |
+| `approved-foods.json` | The approved food list (owner, 2026-12-08): role, gram bounds and step, piece size, shopping group, tags |
+| `build-approved-seed.mjs` | Builds `0010_seed_meal_plan_foods.sql` from `approved-foods.json` (`--write`); skips `pending` foods |
+| `scale-w1.mts` | Scales W1 to the calibration people with the app's own scaling and validation (`node docs/meal-plans/scale-w1.mts`, `--category`, `--person N --detail`) |
+
+## In the app (built 2026-12-08)
+
+| Where | What |
+|---|---|
+| `supabase/functions/_shared/meal-plan-core.ts` | Goal → category, meal shares, food rules, scaling, validation, rule swaps, dish renaming. Shared by the app and the function |
+| `supabase/functions/meal-plan/` | Edge function: `generate` (quiz → Claude swaps → scale → validate → retry once → rules fallback) and `rescale`; `prompt.ts` holds the system prompt and the answer schema |
+| `supabase/migrations/0007`–`0010` | Tables (approved foods, baselines, quiz, user plans, runs), RLS and FK indexes, the W1 seed, the approved-food seed |
+| `src/lib/meal-plans.ts` | Loading, generate/rescale calls, amounts and notes, Log meal, shopping list, device ticks |
+| `src/app/(tabs)/meal-plans.tsx` | The tab: pop-up, "coming soon" states, plan view, Log meal |
+| `src/app/meal-quiz.tsx`, `src/app/shopping-list.tsx` | The quiz and the weekly shopping list (modals) |
+
+W1 scales to about 2,100 kcal at most (Day 5 is the limit). Above that the tab says "Coming soon" until a
+bigger weight-loss baseline exists.
 
 ## How the section works (owner, 2026-12-08)
 
@@ -67,13 +87,19 @@ Baselines are written **with the owner, in chat** (owner, 2026-12-08), then seed
   loss.
 - **2026-12-08** Build every category in code; ship weight loss first. The other categories say "coming
   soon" until their baseline is written (in chat) and seeded.
+- **2026-12-08** "Approve as drafted": the approved food list (`approved-foods.json`), the disclaimer wording,
+  the quiz's food groups (oily fish for omnivores, vegetables, fruit, legumes, whole grains, dairy, nuts and
+  seeds; each Rarely / Weekly / Often), and "coming soon" for targets the baseline can't reach.
 - Owner's food rules from W1 (avoid list, label checks): `method.md` §6.
 
 ## Open decisions
 
 1. Dirty bulk: the named list of banned "artificial harmful ingredients"; the weekly rate (code default
    0.5 kg/week, +550 kcal).
-2. Exact diary shares for the bulks (proposal: 25/25/25/25 for breakfast/lunch/dinner/snack).
+2. Exact diary shares for the bulks (proposal: 25/25/25/25 for breakfast/lunch/dinner/snack; the code uses it
+   until the owner confirms).
+5. Foods still `pending` in `approved-foods.json` (turkey breast, lean beef 90/10, bulgur): seed them once a
+   USDA lookup works.
 3. Whether to also block plans for users whose profile age is under 18 (no new data needed).
 4. Lactose-free and allergen-free plans, and allergies in the quiz: later, after GDPR consent and
    export/delete exist.

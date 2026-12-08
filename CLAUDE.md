@@ -76,10 +76,11 @@ export + delete as a P1 chore before any public launch.
 | Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ❌ protein override |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
 | Food search + scan | ✅ web, signed in (2026-11-21): live search while typing, Search → USDA with a generic food first ("Egg": Small…Jumbo, Medium default), Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
-| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (25/30/30/15 % of the daily target, ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); swipe an entry left for a red Delete (long-press still works) |
+| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (`MEAL_SHARES` by goal category: 25/30/30/15 % of the daily target for weight loss and maintenance, 25/25/25/25 for the bulks until the owner confirms; ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); swipe an entry left for a red Delete (long-press still works) |
 | Diary days | ✅ web (2026-11-21), not yet on iPhone: ‹ TODAY, 21 NOV › header (Yesterday/Tomorrow/weekday), tap the date → today, long-press → month calendar; range sign-up day (max 365 d back) … today + 7, arrows disable at the bounds. The viewed day rides as a `date` param through add-food → scan / food detail → `trackFood(…, loggedOn)` (row checked: logging on "tomorrow" wrote `logged_on` = tomorrow) |
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h) ✅ web, live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
+| Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Weight loss / omnivore only (W1); other categories and vegetarian say "Coming soon". The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
 | Dark theme | ✅ web (2026-11-21): diary, add-food, food detail + sheets, fasting, profile, edit goal (same form as onboarding). Not seen: sign-in (needs signing out), scan (no camera on web), anything on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
 | GDPR export/delete | ❌ not started |
@@ -110,6 +111,12 @@ export + delete as a P1 chore before any public launch.
   lands on the meal card. Every card/+/entry tap goes through `pressMeal`, which ignores presses within 500 ms of
   swipe activity and, while a Delete is showing, only closes it. Keep new tap targets in the card on that path.
 - The Apple button shows on iOS and fails in Expo Go.
+- W1 scales up to about **2,100 kcal** (Day 5 is the limit; 2,178 fails validation). Above that the tab shows
+  "Coming soon" instead of offering the quiz (`baselineFits`). Heavier weight-loss users need a second baseline.
+- Rules-fallback plans keep W1's dish names with the swapped food's name put in ("Trout chili"), which can read
+  oddly; the AI path renames dishes itself.
+- The shopping list sums the plan's grams in the state the plan uses: rice and potatoes cooked, pasta and oats
+  dry, meat and fish raw (the screen says so).
 
 ## Stack
 - Expo SDK 58, React Native 0.88, expo-router (file-based routing under `src/app`), TypeScript (strict), React Compiler on.
@@ -183,7 +190,8 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 
 ## Database
 - Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
-  `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`). Apply in order.
+  `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`, `0007_meal_plans`,
+  `0008_rls_initplan_fk_indexes`, `0009_seed_w1`, `0010_seed_meal_plan_foods`). Apply in order.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
 - `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
   through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
@@ -195,12 +203,14 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
   `trackFood` takes it, and screens pass it on as a `date` route param ('YYYY-MM-DD', checked with `isISODate`).
   `weight_logs.logged_on` defaults to the UTC date, so always set it from the client (`saveGoal` does).
 - Goals keep history: saving retires the active row and inserts a new one (one active per user via a unique partial index), restoring the old row if the insert fails. `src/lib/goals.ts` owns this; onboarding and edit both go through it. A weigh-in is logged only when the weight changed.
-- Macro math lives in `src/lib/nutrition.ts` (Mifflin-St Jeor BMR × activity; lose/gain at 0.5 kg/week, recomp at maintenance; kcal floor 1500 male / 1200 otherwise; protein 1.8 / 2.2 / 2.0 g/kg for lose / gain / recomp).
+- Macro math lives in `src/lib/nutrition.ts` (Mifflin-St Jeor BMR × activity; lose at 0.5 kg/week, gain at the
+  goal's `rate_kg_per_week` (lean 0.25 / dirty 0.5, picked in the goal form), recomp at maintenance; kcal floor 1500 male / 1200 otherwise; protein 1.8 / 2.2 / 2.0 g/kg for lose / gain / recomp).
 - After schema changes, run the Supabase security advisors and keep them at zero.
 
 ## Data model (tables)
 profiles, goals (one active per user), weight_logs, foods, food_log_entries,
-fasting_settings, fasting_logs, and stubs: exercises (training, P2), push_tokens (tips, P3).
+fasting_settings, fasting_logs, meal_plan_foods, meal_plan_baselines, meal_plan_quiz, user_meal_plans,
+meal_plan_runs, and stubs: exercises (training, P2), push_tokens (tips, P3).
 
 ## AI work (P2+) — engineering constraints
 - Call models only from Supabase Edge Functions; the API key is a function secret, never in the app. Keep JWT
@@ -218,22 +228,48 @@ category's baseline plan; code scales it to `macroTargets` and validates it. Omn
 loss ships first. Method, food rules, categories, the W1 baseline, a checker and the build prompt live in
 `docs/meal-plans/` (start with its README).
 
+How it's built (2026-12-08):
+- **Shared rules**: `supabase/functions/_shared/meal-plan-core.ts` (no imports) holds goal → category,
+  `MEAL_SHARES`, food rules (`canUse`), scaling (`scalePlan`), validation (`validatePlan`), rule swaps and dish
+  renaming. The app re-exports it from `src/lib/meal-plan-core.ts`; change it in one place only.
+- **Edge function `meal-plan`** (JWT required, user from the JWT, deployed with `_shared`):
+  `{ action: 'generate', quiz }` saves the quiz and makes a plan; `{ action: 'rescale' }` rescales the active
+  plan to the current goal without AI. Generate gives Claude (`claude-opus-5-5`, effort medium, JSON-schema
+  output, `npm:@anthropic-ai/sdk`) the scaled baseline and a coded food list (A01… approved, X01… other
+  public generic foods, which need a reason); the server applies the swaps, rescales and validates, retries once
+  with the errors, then falls back to the rules-only swap. 3 runs per user per day (`meal_plan_runs`).
+  Secret: `ANTHROPIC_API_KEY` (set; without credit every plan is the fallback).
+- **Tables** (0007): `meal_plan_foods` and approved `meal_plan_baselines` are public read, written only by
+  migrations; `meal_plan_quiz`, `user_meal_plans` (one active per user) and `meal_plan_runs` are own-row read,
+  written only by the function.
+- **App**: `(tabs)/meal-plans.tsx` (states, plan view, Log meal), `meal-quiz.tsx` and `shopping-list.tsx`
+  (modals), data in `src/lib/meal-plans.ts`. The tab rescales on open when the goal targets changed; a changed
+  category asks for a retake. Log meal goes through `logEntryRow` (Grams, approved names) on the plan day's
+  date, limited to `diaryRange`. Shopping-list ticks live in AsyncStorage per plan and week.
+- New baselines are written with the owner in chat, checked with `docs/meal-plans/scale-w1.mts`-style runs and
+  seeded by migration (follow 0009); new approved foods go through `approved-foods.json` →
+  `build-approved-seed.mjs`.
+
 ## Project layout
 ```
-src/app/            expo-router routes: (auth), (onboarding), (tabs), add-food.tsx, food/[id].tsx, scan.tsx,
-                    edit-goal.tsx, _layout.tsx (redirect gate; registers the modals)
+src/app/            expo-router routes: (auth), (onboarding), (tabs) (index, meal-plans, fasting, profile),
+                    add-food.tsx, food/[id].tsx, scan.tsx, edit-goal.tsx, meal-quiz.tsx, shopping-list.tsx,
+                    _layout.tsx (redirect gate; registers the modals)
 src/providers/      auth.tsx (session + social sign-in)
 src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions/macros/track/favorites),
                     diary (meals, ranges, day load), fasting (HH:MM parsing, window/ketosis times), errors,
-                    notifications, dates (local ISO days, relative day labels), theme
-src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/DatePickerSheet/
-                    confirmAsync),
+                    notifications, dates (local ISO days, relative day labels), theme,
+                    meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export)
+src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
+                    DatePickerSheet/confirmAsync),
                     goal-form.tsx (onboarding + edit goal)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
-supabase/functions  food-search (Deno; excluded from the app tsconfig)
+supabase/functions  food-search, meal-plan (+ prompt.ts), _shared/meal-plan-core.ts (Deno; excluded from the
+                    app tsconfig)
 docs/SETUP.md       run / OAuth / builds
-docs/meal-plans/    meal-plan method, categories, baseline plans, check-plan.mjs, build prompt
+docs/meal-plans/    meal-plan method, categories, baseline plans, approved foods, seed builders, checkers,
+                    build prompt
 ```
 
 ## Do NOT touch
