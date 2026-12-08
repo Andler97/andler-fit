@@ -550,3 +550,135 @@ export function validatePlan(input: {
   }
   return { ok: errors.length === 0, errors, warnings, days: checks };
 }
+
+// ---------- quiz (owner, 2026-12-08: diet, likes, dislikes, nutrition gaps; no allergies or health data) ----------
+
+export type Frequency = 'rarely' | 'weekly' | 'often';
+export const FREQUENCIES: { key: Frequency; label: string }[] = [
+  { key: 'rarely', label: 'Rarely' },
+  { key: 'weekly', label: 'Weekly' },
+  { key: 'often', label: 'Often' },
+];
+
+export type FoodGroupKey = 'oily_fish' | 'vegetables' | 'fruit' | 'legumes' | 'whole_grains' | 'dairy' | 'nuts';
+/** Food groups the quiz asks about. "Rarely" marks a gap the plan fills with foods (never supplements). */
+export const QUIZ_FOOD_GROUPS: { key: FoodGroupKey; label: string; omnivoreOnly?: boolean }[] = [
+  { key: 'oily_fish', label: 'Oily fish (salmon, trout, mackerel)', omnivoreOnly: true },
+  { key: 'vegetables', label: 'Vegetables' },
+  { key: 'fruit', label: 'Fruit' },
+  { key: 'legumes', label: 'Beans, lentils, chickpeas' },
+  { key: 'whole_grains', label: 'Whole grains (oats, rye bread, quinoa)' },
+  { key: 'dairy', label: 'Dairy (yogurt, skyr, cheese, milk)' },
+  { key: 'nuts', label: 'Nuts and seeds' },
+];
+
+export interface QuizAnswers {
+  diet: Diet;
+  go_to_foods: string[];
+  disliked_foods: string[];
+  food_groups: Partial<Record<FoodGroupKey, Frequency>>;
+}
+
+/** Keeps only known answers: approved food ids, known groups and frequencies, at most 40 foods per list. */
+export function cleanQuiz(raw: unknown, approvedIds: ReadonlySet<string>): QuizAnswers | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!DIETS.includes(r.diet as Diet)) return null;
+  const ids = (v: unknown) =>
+    Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && approvedIds.has(x)))].slice(0, 40) : [];
+  const disliked = ids(r.disliked_foods);
+  const goTo = ids(r.go_to_foods).filter((id) => !disliked.includes(id));
+  const groups: Partial<Record<FoodGroupKey, Frequency>> = {};
+  const g = r.food_groups && typeof r.food_groups === 'object' ? (r.food_groups as Record<string, unknown>) : {};
+  for (const { key } of QUIZ_FOOD_GROUPS) {
+    const v = g[key];
+    if (FREQUENCIES.some((f) => f.key === v)) groups[key] = v as Frequency;
+  }
+  return { diet: r.diet as Diet, go_to_foods: goTo, disliked_foods: disliked, food_groups: groups };
+}
+
+// ---------- swaps ----------
+
+/** Whether an approved food may stand in for an item of this role in this plan. */
+export function canUse(f: FoodFacts, role: FoodRole, diet: Diet, category: PlanCategory): boolean {
+  const a = f.approved;
+  if (!a || a.role !== role) return false;
+  if (diet === 'vegetarian' && !a.vegetarian) return false;
+  if (a.isTreat && category !== 'dirty_bulk') return false;
+  if (a.tags.includes('olive_oil') && category === 'weight_loss') return false;
+  if (a.tags.includes('cooking_fat')) return false;
+  return true;
+}
+
+/**
+ * Replaces an item's food, keeping its job: the same protein for protein foods, the same kcal for carbs, fruit,
+ * fats and treats, the same grams for vegetables. Rounded to the new food's kitchen step and bounds.
+ */
+export function swapItem(book: FoodBook, item: PlanItem, foodId: string, reason?: string | null): PlanItem {
+  const from = book.get(item.food_id);
+  const to = book.get(foodId);
+  let grams = item.grams;
+  if (from && to && item.role !== 'veg') {
+    if (item.role === 'protein' && from.protein > 3 && to.protein > 3) grams = (item.grams * from.protein) / to.protein;
+    else if (from.kcal > 0 && to.kcal > 0) grams = (item.grams * from.kcal) / to.kcal;
+  }
+  const next: PlanItem = { food_id: foodId, grams, role: item.role, label: null, reason: reason ?? null };
+  return { ...next, grams: roundGrams(grams, boundsFor(book, next)) };
+}
+
+/**
+ * The fallback when the agent can't produce a valid plan (no AI): every disliked food is replaced by the closest
+ * approved food of the same role, preferring the user's go-to foods and foods sharing a tag (fish for fish).
+ */
+export function swapDislikesByRules(input: {
+  book: FoodBook;
+  days: PlanDay[];
+  disliked: ReadonlySet<string>;
+  goTo: ReadonlySet<string>;
+  diet: Diet;
+  category: PlanCategory;
+}): { days: PlanDay[]; notes: string[] } {
+  const { book, disliked, goTo, diet, category } = input;
+  const notes = new Set<string>();
+  const foods = [...book.values()];
+  const days = input.days.map((d) => ({
+    ...d,
+    meals: d.meals.map((m) => ({
+      ...m,
+      items: m.items.map((it) => {
+        const from = book.get(it.food_id);
+        const vegOut = diet === 'vegetarian' && from?.approved && !from.approved.vegetarian;
+        if (!from || (!disliked.has(it.food_id) && !vegOut)) return it;
+        const tags = from.approved?.tags ?? [];
+        let best: { f: FoodFacts; score: number } | null = null;
+        for (const f of foods) {
+          if (f.id === it.food_id || disliked.has(f.id) || !canUse(f, it.role, diet, category)) continue;
+          const shared = f.approved!.tags.filter((t) => tags.includes(t)).length;
+          const kcalGap = Math.abs(f.kcal - from.kcal) / Math.max(from.kcal, 1);
+          const protGap = it.role === 'protein' ? Math.abs(f.protein - from.protein) / Math.max(from.protein, 1) : 0;
+          // Eggs and dairy stay eggs or dairy, meat and fish stay meat or fish (no trout at breakfast).
+          const otherKind = from.approved && f.approved!.vegetarian !== from.approved.vegetarian ? 1 : 0;
+          const score = kcalGap + protGap + otherKind - shared * 0.5 - (goTo.has(f.id) ? 0.3 : 0);
+          if (!best || score < best.score) best = { f, score };
+        }
+        if (!best) return it;
+        notes.add(`${foodName(book, it.food_id)} → ${foodName(book, best.f.id)}`);
+        return swapItem(book, it, best.f.id);
+      }),
+    })),
+  }));
+  return { days, notes: [...notes] };
+}
+
+/** Errors for disliked foods still in the plan (validatePlan checks the diet). */
+export function dislikeErrors(book: FoodBook, days: PlanDay[], disliked: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  for (const d of days) {
+    for (const m of d.meals) {
+      for (const it of m.items) {
+        if (disliked.has(it.food_id)) out.push(`Day ${d.day} ${m.meal}: ${foodName(book, it.food_id)} is a disliked food.`);
+      }
+    }
+  }
+  return out;
+}
