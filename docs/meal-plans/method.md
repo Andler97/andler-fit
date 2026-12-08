@@ -85,10 +85,10 @@ Write the gram amount in every line of the plan. "A handful" is only for berries
 Every number in a plan (meal kcal, day totals, protein) comes from code:
 `node docs/meal-plans/check-plan.mjs <plan.json> --kcal <target> --protein <target>`.
 It reads `food-values.json`, prints each meal's kcal, macros and share of the day, flags meals outside the
-diary band and days more than 5 % off the kcal target. Round the published figures (≈ 1,400 kcal, 130 g).
+diary band, days more than 7.5 % off the kcal target and fat outside 18–35 % of kcal. Round the published figures (≈ 1,400 kcal, 130 g).
 
 Lesson from W1: its average is right on target (1,497 kcal) but days swing from 1,404 to 1,639. For a
-coaching handout that's fine; for app-generated plans keep each day within ±5 % of the user's target.
+coaching handout that's fine; for app-generated plans keep each day within ±7.5 % of the user's target (owner, 2026-12-09; was ±5 %).
 
 ## 8. Safety lines a plan never crosses
 

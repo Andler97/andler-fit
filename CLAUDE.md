@@ -115,9 +115,6 @@ export + delete as a P1 chore before any public launch.
   "Coming soon" instead of offering the quiz (`baselineFits`). Heavier weight-loss users need a second baseline.
 - Rules-fallback plans keep W1's dish names with the swapped food's name put in ("Trout chili"), which can read
   oddly; the AI path renames dishes itself.
-- Meal plans turn users away too easily (owner, 2026-12-08; to be tackled in its own session). After a few
-  dislikes, the rules fallback can fail validation (the owner's runs: a day > 5 % off 2,005 kcal, fat at 18–20 %
-  against the 20–35 % rule), and every target without a baseline gets "Coming soon".
 - The shopping list sums the plan's grams in the state the plan uses: rice and potatoes cooked, pasta and oats
   dry, meat and fish raw (the screen says so).
 
@@ -228,13 +225,16 @@ meal_plan_runs, and stubs: exercises (training, P2), push_tokens (tips, P3).
 A Meal plans tab with four categories taken from the active goal: weight loss, maintenance, lean bulk
 (`gain_muscle` at 0.25 kg/week, +275 kcal) and dirty bulk (0.5 kg/week; sweets allowed, no trans fats or seed
 oils). A quiz (diet type, likes/dislikes, nutrition gaps; no allergies) feeds an agent that adapts the
-category's baseline plan; code scales it to `macroTargets` and validates it. Omnivore + vegetarian; weight
-loss ships first. Method, food rules, categories, the W1 baseline, a checker and the build prompt live in
+category's baseline plan; code fits it to `macroTargets` and validates it. Omnivore + vegetarian; weight
+loss, maintenance and lean bulk run on W1 until their own baselines exist (owner, 2026-12-09). Method, food rules, categories, the W1 baseline, a checker and the build prompt live in
 `docs/meal-plans/` (start with its README).
 
-How it's built (2026-12-08):
+How it's built (2026-12-08, fitting 2026-12-09):
 - **Shared rules**: `supabase/functions/_shared/meal-plan-core.ts` (no imports) holds goal → category,
-  `MEAL_SHARES`, food rules (`canUse`), scaling (`scalePlan`), validation (`validatePlan`), rule swaps and dish
+  `MEAL_SHARES`, food rules (`canUse`), the baseline a plan starts from (`pickBaseline`: its own, else the
+  `STAND_INS` category; vegetarian falls back to omnivore), scaling (`scaleDay`), validation (`validatePlan`, limits
+  in `KCAL_TOLERANCE` / `FAT_SHARE`), rule swaps (`rankSubstitutes`), fitting a week (`fitPlan`: second snack marked
+  `added`, repeated day marked `repeat_of`; `buildRulesPlan` also tries the next-best stand-ins) and dish
   renaming. The app re-exports it from `src/lib/meal-plan-core.ts`; change it in one place only.
 - **Edge function `meal-plan`** (JWT required, user from the JWT, deployed with `_shared`):
   `{ action: 'generate', quiz }` saves the quiz and makes a plan; `{ action: 'rescale' }` rescales the active

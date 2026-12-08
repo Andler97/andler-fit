@@ -122,9 +122,13 @@ the scaling:
    tortillas and fruit whole (banana and avocado in halves); butter, oil and nut butter by teaspoon or
    tablespoon.
 7. Keep items in sensible bounds (e.g. 2–5 eggs, 100–250 g raw chicken, 80–350 g cooked rice). If the
-   target can't be reached inside them, add or drop a snack, or swap in a denser or lighter library meal.
-8. Check every day the way `check-plan.mjs` does: within ±5 % of the kcal target, protein ≥ 95 % of
-   target, fat 20–35 % of kcal, each meal near the diary's share where possible.
+   target can't be reached inside them, add or drop a snack, or swap in a denser or lighter library meal. The
+   app (owner, 2026-12-09) drops snacks on a day that is over, adds another day's snack as a second one on a day
+   that is short, tries the next-best stand-ins for swapped foods, and repeats a day that fits in place of one
+   that doesn't (when at least 4 of 7 fit). See `README.md`, "Fitting a week".
+8. Check every day the way `check-plan.mjs` does: within ±7.5 % of the kcal target, protein ≥ 95 % of
+   target, fat 18–35 % of kcal (owner, 2026-12-09; was ±5 % and 20–35 %), each meal near the diary's share
+   where possible.
 
 **Diary shares per category (owner, 2026-12-08):** the diary's 25/30/30/15 split (one snack slot) stays
 for weight loss and maintenance. The bulks, with 2–3 snacks, get a bigger snack share so a logged plan
@@ -133,7 +137,9 @@ doesn't show the snack slot over target. Proposed: 25/25/25/25 for both bulks (n
 ## Baseline plans still to write
 
 Written with the owner in chat (owner, 2026-12-08), each at the calorie level from the calibration table
-and checked with `check-plan.mjs`, then seeded by Claude Code. Suggested order:
+and checked with `check-plan.mjs`, then seeded by Claude Code. Until they exist, maintenance and lean bulk use
+W1 and vegetarian plans use the omnivore week with meat and fish swapped (owner, 2026-12-09);
+`scale-w1.mts --category maintenance` shows the result. Suggested order:
 
 1. **M1** maintenance, ~2,100 kcal (70 kg woman / 68 kg man)
 2. **LB1** lean bulk, ~3,000 kcal (80 kg man)
