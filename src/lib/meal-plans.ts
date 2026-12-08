@@ -7,11 +7,12 @@ import { addDays, fromISODate, todayLocalISO } from '@/lib/dates';
 import { fmtNum, foodFromRow, GRAMS, logEntryRow } from '@/lib/food';
 import {
   buildFoodBook,
+  buildRulesPlan,
   canUse,
+  DIETS,
   foodName,
   goalCategory,
-  scalePlan,
-  validatePlan,
+  pickBaseline,
   type Diet,
   type FoodBook,
   type FoodFacts,
@@ -39,9 +40,12 @@ export interface MealPlanData {
   targets: PlanTargets | null;
   quiz: MealPlanQuizRow | null;
   plan: UserMealPlanRow | null;
-  /** Category and diet pairs that have an approved baseline (clients only see approved ones). */
+  /** Approved baselines, newest version first (clients only see approved ones). */
   baselines: { category: PlanCategory; diet: Diet }[];
-  /** The newest approved baseline week per diet for the goal's category, to check its targets fit. */
+  /**
+   * Per diet, the week a plan for the goal's category starts from: its own baseline or its stand-in (pickBaseline:
+   * W1 for maintenance and the lean bulk, the omnivore week for vegetarians). Missing: "coming soon".
+   */
   baselineDays: Partial<Record<Diet, PlanDay[]>>;
 }
 
@@ -51,24 +55,22 @@ export async function loadMealPlanData(uid: string): Promise<MealPlanData> {
     supabase.from('profiles').select('sex').eq('id', uid).maybeSingle(),
     supabase.from('meal_plan_quiz').select('*').eq('user_id', uid).maybeSingle(),
     supabase.from('user_meal_plans').select('*').eq('user_id', uid).eq('is_active', true).maybeSingle(),
-    supabase.from('meal_plan_baselines').select('category, diet'),
+    supabase.from('meal_plan_baselines').select('category, diet, days').order('version', { ascending: false }),
   ]);
   for (const r of [goalRes, profileRes, quizRes, planRes, baseRes]) if (r.error) throw r.error;
   const goal = (goalRes.data as Goal | null) ?? null;
   const sex = (profileRes.data as { sex: Sex | null } | null)?.sex ?? null;
   const category = goal ? goalCategory(goal) : null;
-  const baselines = (baseRes.data ?? []) as { category: PlanCategory; diet: Diet }[];
+  const rows = (baseRes.data ?? []) as { category: PlanCategory; diet: Diet; days: PlanDay[] }[];
 
   const baselineDays: Partial<Record<Diet, PlanDay[]>> = {};
-  if (category && baselines.some((b) => b.category === category)) {
-    const { data, error } = await supabase
-      .from('meal_plan_baselines')
-      .select('diet, version, days')
-      .eq('category', category)
-      .order('version', { ascending: false });
-    if (error) throw error;
-    for (const b of (data ?? []) as { diet: Diet; days: PlanDay[] }[]) baselineDays[b.diet] ??= b.days;
+  if (category) {
+    for (const diet of DIETS) {
+      const days = pickBaseline(rows, category, diet)?.days;
+      if (days) baselineDays[diet] = days;
+    }
   }
+  const baselines = rows.map(({ category: c, diet }) => ({ category: c, diet }));
   return {
     goal,
     category,
@@ -81,8 +83,9 @@ export async function loadMealPlanData(uid: string): Promise<MealPlanData> {
 }
 
 /**
- * Whether the baseline week can be scaled to these targets within the owner's rules (the same check the
- * function runs before calling the AI). W1 reaches about 2,100 kcal; above that the plan is "coming soon".
+ * Whether the baseline week (a vegetarian's with meat and fish swapped) can be fitted to these targets within the
+ * owner's rules: the same check the function runs before calling the AI. Out of reach: a protein target too big
+ * for the kcal (a heavy user at the kcal floor), or kcal beyond what W1 stretches to.
  */
 export function baselineFits(
   book: FoodBook,
@@ -91,8 +94,16 @@ export function baselineFits(
   category: PlanCategory,
   diet: Diet,
 ): boolean {
-  const scaled = scalePlan(book, days, targets, category);
-  return validatePlan({ book, days: scaled, targets, category, diet }).ok;
+  return buildRulesPlan({ book, days, targets, disliked: new Set(), goTo: new Set(), diet, category }).ok;
+}
+
+/**
+ * "Coming soon" for targets the plan can't be fitted to. Not always "too high": a heavy user's protein target at
+ * the kcal floor can be out of reach too, so the message names both numbers.
+ */
+export function targetsOutOfReach(categoryLabel: string, kcal: number, proteinG?: number | null): string {
+  const what = proteinG ? `${kcal} kcal and ${proteinG} g protein a day` : `${kcal} kcal a day`;
+  return `We can't fit the ${categoryLabel.toLowerCase()} plan to your targets (${what}) yet. Plans for more targets are coming soon.`;
 }
 
 /** Same numbers the function scales to (meal-plan/index.ts, loadContext). */
@@ -157,7 +168,14 @@ export async function loadPlanFoods(ids: string[] = []): Promise<PlanFoods> {
 
 export type MealPlanAnswer =
   | { status: 'ok'; plan: UserMealPlanRow }
-  | { status: 'unsupported'; reason: 'baseline' | 'targets'; category: PlanCategory; diet?: Diet; kcal?: number }
+  | {
+      status: 'unsupported';
+      reason: 'baseline' | 'targets';
+      category: PlanCategory;
+      diet?: Diet;
+      kcal?: number;
+      protein_g?: number;
+    }
   | { status: 'failed'; error: string }
   | { status: 'category_changed'; category: PlanCategory }
   | { status: 'none' };

@@ -52,6 +52,11 @@ export const MEAL_SHARES: Record<PlanCategory, Record<MealKey, number>> = {
 /** Recommended band around a meal's share of the daily target (±15 %). */
 export const MEAL_BAND = 0.15;
 
+/** How far a plan day may be from the kcal target (owner, 2026-12-09: ±7.5 %, was ±5 %). */
+export const KCAL_TOLERANCE = 0.075;
+/** Fat share of a plan day's kcal that validation allows (owner, 2026-12-09: 18–35 %, was 20–35 %). */
+export const FAT_SHARE = { min: 0.18, max: 0.35 } as const;
+
 // ---------- plan data ----------
 
 export type Diet = 'omnivore' | 'vegetarian';
@@ -76,11 +81,43 @@ export interface PlanMeal {
   name: Localized;
   display?: { bg?: string[] } | null;
   items: PlanItem[];
+  /** A snack copied from another day so this day reaches its kcal target (categories.md, step 7). */
+  added?: boolean | null;
 }
 export interface PlanDay {
   day: number;
   tip?: Localized | null;
   meals: PlanMeal[];
+  /** The day whose meals this day repeats, because its own couldn't be fitted to the targets. */
+  repeat_of?: number | null;
+}
+
+/**
+ * Where a category's plan starts until it has a baseline week of its own (owner, 2026-12-09): maintenance and the
+ * lean bulk scale the weight-loss week (W1); the dirty bulk waits for its own week. Without a vegetarian week, a
+ * vegetarian plan starts from the omnivore week with meat and fish swapped by the rules.
+ */
+const STAND_INS: Record<PlanCategory, PlanCategory[]> = {
+  weight_loss: [],
+  maintenance: ['weight_loss'],
+  lean_bulk: ['weight_loss'],
+  dirty_bulk: [],
+};
+
+/** The baseline a plan for this category and diet starts from, or null ("coming soon"). */
+export function pickBaseline<T extends { category: PlanCategory; diet: Diet }>(
+  available: readonly T[],
+  category: PlanCategory,
+  diet: Diet,
+): T | null {
+  const diets: Diet[] = diet === 'vegetarian' ? ['vegetarian', 'omnivore'] : ['omnivore'];
+  for (const c of [category, ...STAND_INS[category]]) {
+    for (const d of diets) {
+      const hit = available.find((b) => b.category === c && b.diet === d);
+      if (hit) return hit;
+    }
+  }
+  return null;
 }
 
 /** The goal targets a plan is scaled to (a snapshot of the active goal). */
@@ -268,13 +305,19 @@ export function roundGrams(grams: number, b: { minG: number; maxG: number; stepG
   return Math.round(r * 10) / 10;
 }
 
-/** Fat share of kcal a scaled day aims for; validation allows 20–35 %. */
+/** Fat share of kcal a scaled day aims for; validation allows FAT_SHARE (18–35 %). */
 function fatBand(category: PlanCategory): { lo: number; hi: number } {
   return { lo: 0.22, hi: category === 'dirty_bulk' ? 0.33 : 0.3 };
 }
 
-/** How far over the protein target scaling may leave a day (a plan may go over it; method.md §1). */
+/** Scaling aims protein at the target to 120 % of it (a plan may go over it; method.md §1). */
 const PROTEIN_CAP = 1.2;
+/**
+ * Protein may rise past the aim up to 150 % of the target when that's what reaching the kcal takes: otherwise
+ * protein foods are cut to their minimum portions while carbs hit their maximum and the day falls short
+ * (owner, 2026-12-09).
+ */
+const PROTEIN_CEILING = 1.5;
 /** Treats stay under this share of a dirty-bulk day (validation allows 20 %). */
 const TREAT_SHARE = 0.18;
 
@@ -286,20 +329,28 @@ const groupOf = (role: FoodRole): Group | null =>
  * Scales one day to the targets: vegetables fixed; protein items until protein meets the target (up to 120 % of
  * it); fat items to keep fat near its share; carb and fruit items absorb the remaining kcal. Then rounds to
  * kitchen units inside each food's bounds and nudges items a step at a time to land close to the kcal target.
- * A day still over target with every item at its minimum drops its snack (categories.md, step 7).
+ * A day still over target with every item at its minimum drops its last snack, then every snack (categories.md,
+ * step 7).
  */
 export function scaleDay(book: FoodBook, day: PlanDay, targets: PlanTargets, category: PlanCategory): PlanDay {
   const T = Math.max(targets.kcal, targets.floor_kcal);
-  const scaled = scaleItems(book, day, targets, category);
-  const kcal = dayTotals(book, scaled).kcal;
-  if (kcal > T * 1.05 && day.meals.some((m) => m.meal === 'snack')) {
-    const lighter = scaleItems(book, { ...day, meals: day.meals.filter((m) => m.meal !== 'snack') }, targets, category);
-    const t = dayTotals(book, lighter);
-    if (Math.abs(t.kcal - T) < Math.abs(kcal - T) && t.protein >= targets.protein_g * 0.95 && t.kcal >= targets.floor_kcal) {
-      return lighter;
+  let best = scaleItems(book, day, targets, category);
+  let kcal = dayTotals(book, best).kcal;
+  const snacks = day.meals.filter((m) => m.meal === 'snack');
+  if (kcal > T * 1.05 && snacks.length) {
+    const last = day.meals.lastIndexOf(snacks[snacks.length - 1]);
+    const lighter = [day.meals.filter((_, i) => i !== last)];
+    if (snacks.length > 1) lighter.push(day.meals.filter((m) => m.meal !== 'snack'));
+    for (const meals of lighter) {
+      const scaled = scaleItems(book, { ...day, meals }, targets, category);
+      const t = dayTotals(book, scaled);
+      if (Math.abs(t.kcal - T) < Math.abs(kcal - T) && t.protein >= targets.protein_g * 0.95 && t.kcal >= targets.floor_kcal) {
+        best = scaled;
+        kcal = t.kcal;
+      }
     }
   }
-  return scaled;
+  return best;
 }
 
 function scaleItems(book: FoodBook, day: PlanDay, targets: PlanTargets, category: PlanCategory): PlanDay {
@@ -357,7 +408,9 @@ function scaleItems(book: FoodBook, day: PlanDay, targets: PlanTargets, category
 
 /**
  * Greedy one-step moves (carbs first) until the day is within 1.5 % of the kcal target, at or above the floor,
- * with protein between the target and 120 % of it, fat in its band and treats under their share.
+ * with protein between the target and 120 % of it, fat in its band and treats under their share. Fat aims inside
+ * the band (22–30 %, not at validation's edge), and protein may go past 120 % (up to 150 %) when reaching the kcal
+ * needs it.
  */
 function fineTune(book: FoodBook, day: PlanDay, targets: PlanTargets, band: { lo: number; hi: number }): PlanDay {
   const T = Math.max(targets.kcal, targets.floor_kcal);
@@ -377,8 +430,9 @@ function fineTune(book: FoodBook, day: PlanDay, targets: PlanTargets, band: { lo
       Math.abs(t.kcal - T) / T +
       50 * Math.max(0, (floor - t.kcal) / floor) +
       2 * Math.max(0, (P - t.protein) / P) +
-      0.5 * Math.max(0, (t.protein - P * PROTEIN_CAP) / P) +
-      2 * Math.max(0, band.lo - 0.02 - fatShare, fatShare - (band.hi + 0.02))
+      0.05 * Math.max(0, (t.protein - P * PROTEIN_CAP) / P) +
+      5 * Math.max(0, (t.protein - P * PROTEIN_CEILING) / P) +
+      4 * Math.max(0, band.lo - fatShare, fatShare - band.hi)
     );
   };
   const preference: Record<Group, number> = { carb: 0, protein: 0.0005, fat: 0.001, treat: 0.002 };
@@ -390,8 +444,8 @@ function fineTune(book: FoodBook, day: PlanDay, targets: PlanTargets, band: { lo
       cur.kcal >= floor &&
       cur.protein >= P &&
       cur.protein <= P * PROTEIN_CAP &&
-      fatShare >= band.lo - 0.02 &&
-      fatShare <= band.hi + 0.02
+      fatShare >= band.lo &&
+      fatShare <= band.hi
     ) {
       break;
     }
@@ -474,8 +528,6 @@ export function validatePlan(input: {
   const errors: string[] = [];
   const warnings: string[] = [];
   const checks: DayCheck[] = [];
-  const T = Math.max(targets.kcal, targets.floor_kcal);
-  const dirty = category === 'dirty_bulk';
 
   if (days.length !== 7) errors.push(`The plan has ${days.length} days, not 7.`);
   days.forEach((d, i) => {
@@ -483,81 +535,108 @@ export function validatePlan(input: {
   });
 
   for (const d of days) {
-    const at = `Day ${d.day}`;
-    for (const need of ['breakfast', 'lunch', 'dinner'] as MealKey[]) {
-      if (!d.meals.some((m) => m.meal === need && m.items.length)) errors.push(`${at} has no ${need}.`);
-    }
-    let treatKcal = 0;
-    for (const m of d.meals) {
-      if (!MEAL_LABEL[m.meal]) errors.push(`${at}: unknown meal "${m.meal}".`);
-      let oliveOil = 0;
-      let butter = 0;
-      for (const it of m.items) {
-        const f = book.get(it.food_id);
-        if (!f) {
-          errors.push(`${at} ${m.meal}: food ${it.food_id} does not exist.`);
-          continue;
-        }
-        if (!(it.grams > 0)) errors.push(`${at} ${m.meal}: ${f.name} needs grams above 0.`);
-        if (!FOOD_ROLES.includes(it.role)) errors.push(`${at} ${m.meal}: ${f.name} has an unknown role.`);
-        const a = f.approved;
-        const name = a?.nameEn ?? f.name;
-        if (!a) {
-          if (!it.reason?.trim()) errors.push(`${at} ${m.meal}: ${f.name} is not on the approved list and has no reason.`);
-          if (isAvoided(f.name)) errors.push(`${at} ${m.meal}: ${f.name} is on the avoid list.`);
-          if (diet === 'vegetarian' && isMeatName(f.name)) errors.push(`${at} ${m.meal}: ${f.name} is not vegetarian.`);
-        } else {
-          if (diet === 'vegetarian' && !a.vegetarian) errors.push(`${at} ${m.meal}: ${name} is not vegetarian.`);
-          if (a.role !== it.role) {
-            warnings.push(`${at} ${m.meal}: ${name} is listed as ${a.role} but used as ${it.role}.`);
-          }
-        }
-        const isTreat = it.role === 'treat' || a?.isTreat || (!a && isTreatName(f.name));
-        if (isTreat) {
-          if (!dirty) errors.push(`${at} ${m.meal}: ${name} is a treat; treats are only in a dirty bulk.`);
-          treatKcal += itemMacros(book, it).kcal;
-        }
-        const tags = a?.tags ?? [];
-        if (tags.includes('olive_oil') || (!a && /olive oil/i.test(f.name))) oliveOil += it.grams;
-        if (tags.includes('cooking_fat')) butter += it.grams;
-      }
-      if (oliveOil > 0 && category === 'weight_loss') {
-        errors.push(`${at} ${m.meal}: no olive oil in weight-loss plans.`);
-      } else if (oliveOil > 15.5) {
-        errors.push(`${at} ${m.meal}: ${Math.round(oliveOil)} g olive oil is more than a tablespoon.`);
-      }
-      if (butter > 5.5) warnings.push(`${at} ${m.meal}: ${Math.round(butter)} g butter is more than a teaspoon.`);
-    }
-
-    const t = dayTotals(book, d);
-    const fatPct = t.kcal > 0 ? (t.fat * 9) / t.kcal : 0;
-    checks.push({
-      day: d.day,
-      kcal: Math.round(t.kcal),
-      protein: Math.round(t.protein),
-      carbs: Math.round(t.carbs),
-      fat: Math.round(t.fat),
-      fatPct: Math.round(fatPct * 100),
-    });
-    if (Math.abs(t.kcal - T) > T * 0.05) errors.push(`${at}: ${Math.round(t.kcal)} kcal is more than 5 % from ${T}.`);
-    if (t.kcal < targets.floor_kcal) errors.push(`${at}: ${Math.round(t.kcal)} kcal is under the ${targets.floor_kcal} kcal floor.`);
-    if (t.protein < targets.protein_g * 0.95) {
-      errors.push(`${at}: protein ${Math.round(t.protein)} g is under 95 % of ${targets.protein_g} g.`);
-    }
-    if (fatPct < 0.2 || fatPct > 0.35) errors.push(`${at}: fat is ${Math.round(fatPct * 100)} % of kcal (allowed 20–35 %).`);
-    if (treatKcal > t.kcal * 0.2) errors.push(`${at}: treats are ${Math.round((treatKcal / t.kcal) * 100)} % of kcal (max 20 %).`);
-
-    // Diary shares: warnings only.
-    const shares = MEAL_SHARES[category];
-    for (const key of Object.keys(shares) as MealKey[]) {
-      const kcal = d.meals.filter((m) => m.meal === key).reduce((a, m) => a + mealTotals(book, m).kcal, 0);
-      const share = t.kcal > 0 ? kcal / t.kcal : 0;
-      if (Math.abs(share - shares[key]) > shares[key] * MEAL_BAND) {
-        warnings.push(`${at}: ${key} is ${Math.round(share * 100)} % of the day (diary aims ${Math.round(shares[key] * 100)} %).`);
-      }
-    }
+    const c = checkDay({ book, day: d, targets, category, diet });
+    errors.push(...c.errors);
+    warnings.push(...c.warnings);
+    checks.push(c.check);
   }
   return { ok: errors.length === 0, errors, warnings, days: checks };
+}
+
+const pctText = (share: number) => `${Math.round(share * 1000) / 10}`;
+
+/** One day's checks (validatePlan without the week-level ones). */
+function checkDay(input: {
+  book: FoodBook;
+  day: PlanDay;
+  targets: PlanTargets;
+  category: PlanCategory;
+  diet: Diet;
+}): { errors: string[]; warnings: string[]; check: DayCheck } {
+  const { book, day: d, targets, category, diet } = input;
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const T = Math.max(targets.kcal, targets.floor_kcal);
+  const dirty = category === 'dirty_bulk';
+  const at = `Day ${d.day}`;
+  for (const need of ['breakfast', 'lunch', 'dinner'] as MealKey[]) {
+    if (!d.meals.some((m) => m.meal === need && m.items.length)) errors.push(`${at} has no ${need}.`);
+  }
+  let treatKcal = 0;
+  for (const m of d.meals) {
+    if (!MEAL_LABEL[m.meal]) errors.push(`${at}: unknown meal "${m.meal}".`);
+    let oliveOil = 0;
+    let butter = 0;
+    for (const it of m.items) {
+      const f = book.get(it.food_id);
+      if (!f) {
+        errors.push(`${at} ${m.meal}: food ${it.food_id} does not exist.`);
+        continue;
+      }
+      if (!(it.grams > 0)) errors.push(`${at} ${m.meal}: ${f.name} needs grams above 0.`);
+      if (!FOOD_ROLES.includes(it.role)) errors.push(`${at} ${m.meal}: ${f.name} has an unknown role.`);
+      const a = f.approved;
+      const name = a?.nameEn ?? f.name;
+      if (!a) {
+        if (!it.reason?.trim()) errors.push(`${at} ${m.meal}: ${f.name} is not on the approved list and has no reason.`);
+        if (isAvoided(f.name)) errors.push(`${at} ${m.meal}: ${f.name} is on the avoid list.`);
+        if (diet === 'vegetarian' && isMeatName(f.name)) errors.push(`${at} ${m.meal}: ${f.name} is not vegetarian.`);
+      } else {
+        if (diet === 'vegetarian' && !a.vegetarian) errors.push(`${at} ${m.meal}: ${name} is not vegetarian.`);
+        if (a.role !== it.role) {
+          warnings.push(`${at} ${m.meal}: ${name} is listed as ${a.role} but used as ${it.role}.`);
+        }
+      }
+      const isTreat = it.role === 'treat' || a?.isTreat || (!a && isTreatName(f.name));
+      if (isTreat) {
+        if (!dirty) errors.push(`${at} ${m.meal}: ${name} is a treat; treats are only in a dirty bulk.`);
+        treatKcal += itemMacros(book, it).kcal;
+      }
+      const tags = a?.tags ?? [];
+      if (tags.includes('olive_oil') || (!a && /olive oil/i.test(f.name))) oliveOil += it.grams;
+      if (tags.includes('cooking_fat')) butter += it.grams;
+    }
+    if (oliveOil > 0 && category === 'weight_loss') {
+      errors.push(`${at} ${m.meal}: no olive oil in weight-loss plans.`);
+    } else if (oliveOil > 15.5) {
+      errors.push(`${at} ${m.meal}: ${Math.round(oliveOil)} g olive oil is more than a tablespoon.`);
+    }
+    if (butter > 5.5) warnings.push(`${at} ${m.meal}: ${Math.round(butter)} g butter is more than a teaspoon.`);
+  }
+
+  const t = dayTotals(book, d);
+  const fatPct = t.kcal > 0 ? (t.fat * 9) / t.kcal : 0;
+  const check: DayCheck = {
+    day: d.day,
+    kcal: Math.round(t.kcal),
+    protein: Math.round(t.protein),
+    carbs: Math.round(t.carbs),
+    fat: Math.round(t.fat),
+    fatPct: Math.round(fatPct * 1000) / 10,
+  };
+  if (Math.abs(t.kcal - T) > T * KCAL_TOLERANCE) {
+    errors.push(`${at}: ${Math.round(t.kcal)} kcal is more than ${pctText(KCAL_TOLERANCE)} % from ${T}.`);
+  }
+  if (t.kcal < targets.floor_kcal) errors.push(`${at}: ${Math.round(t.kcal)} kcal is under the ${targets.floor_kcal} kcal floor.`);
+  if (t.protein < targets.protein_g * 0.95) {
+    errors.push(`${at}: protein ${Math.round(t.protein)} g is under 95 % of ${targets.protein_g} g.`);
+  }
+  // One decimal: 19.7 % must not read as "20 %" next to a 20 % limit.
+  if (fatPct < FAT_SHARE.min || fatPct > FAT_SHARE.max) {
+    errors.push(`${at}: fat is ${pctText(fatPct)} % of kcal (allowed ${pctText(FAT_SHARE.min)}–${pctText(FAT_SHARE.max)} %).`);
+  }
+  if (treatKcal > t.kcal * 0.2) errors.push(`${at}: treats are ${Math.round((treatKcal / t.kcal) * 100)} % of kcal (max 20 %).`);
+
+  // Diary shares: warnings only.
+  const shares = MEAL_SHARES[category];
+  for (const key of Object.keys(shares) as MealKey[]) {
+    const kcal = d.meals.filter((m) => m.meal === key).reduce((a, m) => a + mealTotals(book, m).kcal, 0);
+    const share = t.kcal > 0 ? kcal / t.kcal : 0;
+    if (Math.abs(share - shares[key]) > shares[key] * MEAL_BAND) {
+      warnings.push(`${at}: ${key} is ${Math.round(share * 100)} % of the day (diary aims ${Math.round(shares[key] * 100)} %).`);
+    }
+  }
+  return { errors, warnings, check };
 }
 
 // ---------- quiz (owner, 2026-12-08: diet, likes, dislikes, nutrition gaps; no allergies or health data) ----------
@@ -624,15 +703,19 @@ export function canUse(f: FoodFacts, role: FoodRole, diet: Diet, category: PlanC
  * fats and treats, the same grams for vegetables. Rounded to the new food's kitchen step and bounds.
  */
 export function swapItem(book: FoodBook, item: PlanItem, foodId: string, reason?: string | null): PlanItem {
-  const from = book.get(item.food_id);
-  const to = book.get(foodId);
-  let grams = item.grams;
-  if (from && to && item.role !== 'veg') {
-    if (item.role === 'protein' && from.protein > 3 && to.protein > 3) grams = (item.grams * from.protein) / to.protein;
-    else if (from.kcal > 0 && to.kcal > 0) grams = (item.grams * from.kcal) / to.kcal;
-  }
+  const grams = swapGrams(book, item, foodId);
   const next: PlanItem = { food_id: foodId, grams, role: item.role, label: null, reason: reason ?? null };
   return { ...next, grams: roundGrams(grams, boundsFor(book, next)) };
+}
+
+/** The new food's grams for the same job, before rounding to its kitchen step and bounds. */
+function swapGrams(book: FoodBook, item: PlanItem, foodId: string): number {
+  const from = book.get(item.food_id);
+  const to = book.get(foodId);
+  if (!from || !to || item.role === 'veg') return item.grams;
+  if (item.role === 'protein' && from.protein > 3 && to.protein > 3) return (item.grams * from.protein) / to.protein;
+  if (from.kcal > 0 && to.kcal > 0) return (item.grams * from.kcal) / to.kcal;
+  return item.grams;
 }
 
 /** A food's name for dish names: the approved English name without its "(…)" qualifier. */
@@ -673,50 +756,299 @@ export function swapInMeal(book: FoodBook, meal: PlanMeal, index: number, foodId
   }
 }
 
-/**
- * The fallback when the agent can't produce a valid plan (no AI): every disliked food is replaced by the closest
- * approved food of the same role, preferring the user's go-to foods and foods sharing a tag (fish for fish).
- */
-export function swapDislikesByRules(input: {
-  book: FoodBook;
-  days: PlanDay[];
+/** Who a rules swap is for: the user's dislikes and diet (go-to foods are preferred as stand-ins). */
+export interface SwapRules {
   disliked: ReadonlySet<string>;
   goTo: ReadonlySet<string>;
   diet: Diet;
   category: PlanCategory;
-}): { days: PlanDay[]; notes: string[] } {
-  const { book, disliked, goTo, diet, category } = input;
+}
+
+/** Why an item has to change: a disliked food, or meat or fish in a vegetarian plan. */
+function swapNeed(book: FoodBook, item: PlanItem, rules: SwapRules): 'dislike' | 'diet' | null {
+  const from = book.get(item.food_id);
+  if (!from) return null;
+  if (rules.disliked.has(item.food_id)) return 'dislike';
+  if (rules.diet === 'vegetarian' && from.approved && !from.approved.vegetarian) return 'diet';
+  return null;
+}
+
+/**
+ * Approved foods that can stand in for an item, best first: close in kcal (and protein, for protein foods), the
+ * same kind (eggs and dairy stay eggs or dairy, meat and fish stay meat or fish: no trout at breakfast), sharing
+ * tags (fish for fish), the user's go-to foods, and a portion the new food's gram limits can hold (no 180 g of sea
+ * bass turned into smoked salmon, which stops at 100 g).
+ */
+export function rankSubstitutes(book: FoodBook, item: PlanItem, rules: SwapRules): string[] {
+  const from = book.get(item.food_id);
+  if (!from) return [];
+  const tags = from.approved?.tags ?? [];
+  const ranked: { id: string; score: number }[] = [];
+  for (const f of book.values()) {
+    if (f.id === item.food_id || rules.disliked.has(f.id) || !canUse(f, item.role, rules.diet, rules.category)) continue;
+    const shared = f.approved!.tags.filter((t) => tags.includes(t)).length;
+    const kcalGap = Math.abs(f.kcal - from.kcal) / Math.max(from.kcal, 1);
+    const protGap = item.role === 'protein' ? Math.abs(f.protein - from.protein) / Math.max(from.protein, 1) : 0;
+    const otherKind = from.approved && f.approved!.vegetarian !== from.approved.vegetarian ? 2 : 0;
+    // Only a real misfit counts (past 25 %), not rounding to a whole rice cake or egg.
+    const want = swapGrams(book, item, f.id);
+    const fit = want > 0 ? Math.max(0, Math.abs(roundGrams(want, f.approved!) - want) / want - 0.25) : 0;
+    const score = kcalGap + protGap + otherKind + fit - shared * 0.5 - (rules.goTo.has(f.id) ? 0.3 : 0);
+    ranked.push({ id: f.id, score });
+  }
+  return ranked.sort((a, b) => a.score - b.score).map((r) => r.id);
+}
+
+const cloneDay = (d: PlanDay): PlanDay => ({
+  ...d,
+  tip: d.tip ? { ...d.tip } : d.tip,
+  meals: d.meals.map((m) => ({ ...m, name: { ...m.name }, items: m.items.map((it) => ({ ...it })) })),
+});
+
+/**
+ * Every disliked food (and, for a vegetarian, every meat and fish) replaced by its best stand-in, the same one all
+ * week. No scaling; `buildRulesPlan` tries other stand-ins on days this one can't fit.
+ */
+export function swapDislikesByRules(input: { book: FoodBook; days: PlanDay[] } & SwapRules): { days: PlanDay[]; notes: string[] } {
+  const { book } = input;
   const notes = new Set<string>();
-  const foods = [...book.values()];
-  const days: PlanDay[] = input.days.map((d) => ({
-    ...d,
-    meals: d.meals.map((m) => ({ ...m, name: { ...m.name }, items: [...m.items] })),
-  }));
+  const days = input.days.map(cloneDay);
   for (const d of days) {
     for (const m of d.meals) {
       m.items.forEach((it, index) => {
-        const from = book.get(it.food_id);
-        const vegOut = diet === 'vegetarian' && from?.approved && !from.approved.vegetarian;
-        if (!from || (!disliked.has(it.food_id) && !vegOut)) return;
-        const tags = from.approved?.tags ?? [];
-        let best: { f: FoodFacts; score: number } | null = null;
-        for (const f of foods) {
-          if (f.id === it.food_id || disliked.has(f.id) || !canUse(f, it.role, diet, category)) continue;
-          const shared = f.approved!.tags.filter((t) => tags.includes(t)).length;
-          const kcalGap = Math.abs(f.kcal - from.kcal) / Math.max(from.kcal, 1);
-          const protGap = it.role === 'protein' ? Math.abs(f.protein - from.protein) / Math.max(from.protein, 1) : 0;
-          // Eggs and dairy stay eggs or dairy, meat and fish stay meat or fish (no trout at breakfast).
-          const otherKind = from.approved && f.approved!.vegetarian !== from.approved.vegetarian ? 1 : 0;
-          const score = kcalGap + protGap + otherKind - shared * 0.5 - (goTo.has(f.id) ? 0.3 : 0);
-          if (!best || score < best.score) best = { f, score };
-        }
+        if (!swapNeed(book, it, input)) return;
+        const best = rankSubstitutes(book, it, input)[0];
         if (!best) return;
-        notes.add(`${foodName(book, it.food_id)} → ${foodName(book, best.f.id)}`);
-        swapInMeal(book, m, index, best.f.id);
+        notes.add(`${foodName(book, it.food_id)} → ${foodName(book, best)}`);
+        swapInMeal(book, m, index, best);
       });
     }
   }
   return { days, notes: [...notes] };
+}
+
+// ---------- fitting a week to the targets (owner, 2026-12-09) ----------
+
+/** A day can be repeated in place of one that can't be fitted only when at least this many days pass. */
+const MIN_PASSING_DAYS = 4;
+/** Stand-ins tried per swapped item, per day. */
+const STAND_INS_PER_ITEM = 3;
+/** Swap combinations tried per day, in order of the stand-ins' rank. */
+const MAX_COMBOS = 60;
+
+interface DayFit {
+  /** The day before scaling (with an added snack, if one was needed). */
+  source: PlanDay;
+  /** Scaled to the targets. */
+  day: PlanDay;
+  errors: string[];
+  /** 0 when the day passes; otherwise how far off it is (to keep the least bad one). */
+  badness: number;
+}
+
+function judgeDay(
+  book: FoodBook,
+  source: PlanDay,
+  targets: PlanTargets,
+  category: PlanCategory,
+  diet: Diet,
+  disliked: ReadonlySet<string>,
+): DayFit {
+  const day = scaleDay(book, source, targets, category);
+  const errors = [...checkDay({ book, day, targets, category, diet }).errors, ...dislikeErrors(book, [day], disliked)];
+  if (!errors.length) return { source, day, errors, badness: 0 };
+  const t = dayTotals(book, day);
+  const T = Math.max(targets.kcal, targets.floor_kcal);
+  const fat = t.kcal > 0 ? (t.fat * 9) / t.kcal : 0;
+  const badness =
+    1 +
+    Math.abs(t.kcal - T) / T +
+    Math.max(0, FAT_SHARE.min - fat, fat - FAT_SHARE.max) +
+    Math.max(0, (targets.protein_g * 0.95 - t.protein) / Math.max(targets.protein_g, 1));
+  return { source, day, errors, badness };
+}
+
+/** Snacks a short day may borrow: every snack of the week, once each (by dish). */
+function snackPool(days: PlanDay[]): { from: number; meal: PlanMeal }[] {
+  const seen = new Set<string>();
+  const pool: { from: number; meal: PlanMeal }[] = [];
+  for (const d of days) {
+    for (const m of d.meals) {
+      if (m.meal !== 'snack' || m.added || !m.items.length) continue;
+      const key = m.ref ?? m.name.en;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pool.push({ from: d.day, meal: m });
+    }
+  }
+  return pool;
+}
+
+/**
+ * Scales one day; a day still short of its kcal with one snack or none gets another day's snack as a second one
+ * (categories.md, step 7), the next day's first.
+ */
+function fitDay(
+  book: FoodBook,
+  source: PlanDay,
+  ctx: { targets: PlanTargets; category: PlanCategory; diet: Diet; disliked: ReadonlySet<string> },
+  pool: { from: number; meal: PlanMeal }[],
+): DayFit {
+  const { targets, category, diet, disliked } = ctx;
+  let best = judgeDay(book, source, targets, category, diet, disliked);
+  const T = Math.max(targets.kcal, targets.floor_kcal);
+  const snacks = source.meals.filter((m) => m.meal === 'snack');
+  if (!best.errors.length || snacks.length > 1 || dayTotals(book, best.day).kcal >= T) return best;
+  const own = new Set(snacks.map((m) => m.ref ?? m.name.en));
+  const order = [...pool].sort((a, b) => ((a.from - source.day + 7) % 7) - ((b.from - source.day + 7) % 7));
+  for (const p of order) {
+    if (p.from === source.day || own.has(p.meal.ref ?? p.meal.name.en)) continue;
+    const extra: PlanMeal = { ...p.meal, name: { ...p.meal.name }, items: p.meal.items.map((it) => ({ ...it })), added: true };
+    const fit = judgeDay(book, { ...source, meals: [...source.meals, extra] }, targets, category, diet, disliked);
+    if (fit.badness < best.badness) best = fit;
+    if (!fit.errors.length) break;
+  }
+  return best;
+}
+
+export interface FittedPlan {
+  ok: boolean;
+  /** The week scaled to the targets; days that couldn't be fitted repeat a passing day (`repeat_of`). */
+  days: PlanDay[];
+  /** Each day before scaling, its own meals (never a repeat), for later rescales. */
+  sourceDays: PlanDay[];
+  validation: PlanValidation;
+}
+
+/** Repeats passing days in place of the ones that can't be fitted, when at least MIN_PASSING_DAYS pass. */
+function finishWeek(
+  book: FoodBook,
+  fits: DayFit[],
+  ctx: { targets: PlanTargets; category: PlanCategory; diet: Diet; disliked: ReadonlySet<string> },
+): FittedPlan {
+  const days = fits.map((f) => f.day);
+  const passing = fits.filter((f) => !f.errors.length);
+  if (passing.length >= MIN_PASSING_DAYS && passing.length < fits.length) {
+    let next = 0;
+    fits.forEach((f, i) => {
+      if (!f.errors.length) return;
+      const from = passing[next++ % passing.length].day;
+      days[i] = { ...cloneDay(from), day: f.source.day, tip: f.source.tip ?? null, repeat_of: from.day };
+    });
+  }
+  const { targets, category, diet, disliked } = ctx;
+  const checked = validatePlan({ book, days, targets, category, diet });
+  const errors = [...dislikeErrors(book, days, disliked), ...checked.errors];
+  const validation = { ...checked, ok: errors.length === 0, errors };
+  return { ok: validation.ok, days, sourceDays: fits.map((f) => f.source), validation };
+}
+
+/**
+ * Fits a week whose foods are already chosen (the agent's swaps, or a stored plan's source week for a rescale):
+ * scales every day, adds a second snack where a day falls short, and repeats passing days in place of the rest.
+ */
+export function fitPlan(input: {
+  book: FoodBook;
+  days: PlanDay[];
+  targets: PlanTargets;
+  category: PlanCategory;
+  diet: Diet;
+  disliked?: ReadonlySet<string>;
+}): FittedPlan {
+  const { book, days, targets, category, diet } = input;
+  const ctx = { targets, category, diet, disliked: input.disliked ?? new Set<string>() };
+  const pool = snackPool(days);
+  return finishWeek(book, days.map((d) => fitDay(book, cloneDay(d), ctx, pool)), ctx);
+}
+
+/**
+ * The plan without AI (owner, 2026-12-09): the baseline with every disliked food (and, for a vegetarian, every meat
+ * and fish) replaced by rules. Each day tries the best stand-ins first and, if the day can't be fitted to the
+ * targets, up to the next two per item; then a second snack, then a repeated day (see fitPlan).
+ */
+export function buildRulesPlan(input: { book: FoodBook; days: PlanDay[]; targets: PlanTargets } & SwapRules): FittedPlan & {
+  notes: string[];
+} {
+  const { book, targets, category, diet } = input;
+  const ctx = { targets, category, diet, disliked: input.disliked };
+  const pool = snackPool(swapDislikesByRules(input).days);
+  const ranked = new Map<string, string[]>();
+  const standIns = (it: PlanItem) => {
+    const key = `${it.food_id}:${it.role}`;
+    if (!ranked.has(key)) ranked.set(key, rankSubstitutes(book, it, input).slice(0, STAND_INS_PER_ITEM));
+    return ranked.get(key)!;
+  };
+
+  const fits = input.days.map((d) => {
+    const slots: { m: number; i: number; options: string[] }[] = [];
+    d.meals.forEach((m, mi) =>
+      m.items.forEach((it, ii) => {
+        if (swapNeed(book, it, input)) slots.push({ m: mi, i: ii, options: standIns(it) });
+      }),
+    );
+    // Combinations of stand-in ranks, best first (all first choices, then one second choice, …).
+    let combos: number[][] = [[]];
+    for (const s of slots) {
+      const next: number[][] = [];
+      for (const c of combos) for (let r = 0; r < Math.max(1, s.options.length); r++) next.push([...c, r]);
+      const sum = (c: number[]) => c.reduce((a, b) => a + b, 0);
+      combos = next.sort((a, b) => sum(a) - sum(b)).slice(0, MAX_COMBOS);
+    }
+    let best: DayFit | null = null;
+    for (const combo of combos) {
+      const source = cloneDay(d);
+      slots.forEach((s, si) => {
+        const id = s.options[combo[si]];
+        if (id) swapInMeal(book, source.meals[s.m], s.i, id);
+      });
+      const fit = judgeDay(book, source, targets, category, diet, input.disliked);
+      if (!best || fit.badness < best.badness) best = fit;
+      if (!fit.errors.length) break;
+    }
+    return best!.errors.length ? fitDay(book, best!.source, ctx, pool) : best!;
+  });
+
+  const week = finishWeek(book, fits, ctx);
+  return { ...week, notes: swapNotes(book, input.days, week.sourceDays, input) };
+}
+
+/** "Replaced foods you don't eat: Egg → Firm tofu; …" and the vegetarian swaps, from the baseline and the result. */
+function swapNotes(book: FoodBook, before: PlanDay[], after: PlanDay[], rules: SwapRules): string[] {
+  const swaps: Record<'dislike' | 'diet', Map<string, Set<string>>> = { dislike: new Map(), diet: new Map() };
+  before.forEach((d, di) =>
+    d.meals.forEach((m, mi) =>
+      m.items.forEach((it, ii) => {
+        const need = swapNeed(book, it, rules);
+        const to = after[di]?.meals[mi]?.items[ii];
+        if (!need || !to || to.food_id === it.food_id) return;
+        const from = foodName(book, it.food_id);
+        if (!swaps[need].has(from)) swaps[need].set(from, new Set());
+        swaps[need].get(from)!.add(foodName(book, to.food_id));
+      }),
+    ),
+  );
+  const line = (m: Map<string, Set<string>>) => [...m].map(([from, to]) => `${from} → ${[...to].join(' or ')}`).join('; ');
+  const notes: string[] = [];
+  if (swaps.dislike.size) notes.push(`Replaced foods you don't eat: ${line(swaps.dislike)}.`);
+  if (swaps.diet.size) notes.push(`Vegetarian swaps for meat and fish: ${line(swaps.diet)}.`);
+  return notes;
+}
+
+/** Lines for "What we changed" about how the week was fitted: second snacks and repeated days. */
+export function fitNotes(days: PlanDay[]): string[] {
+  const list = (ns: number[]) =>
+    ns.length === 1 ? `day ${ns[0]}` : `days ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
+  const notes: string[] = [];
+  const added = days.filter((d) => d.meals.some((m) => m.added)).map((d) => d.day);
+  if (added.length) {
+    notes.push(`A second snack on ${list(added)}, so ${added.length > 1 ? 'those days reach' : 'that day reaches'} your calories.`);
+  }
+  const repeats = days.filter((d) => d.repeat_of);
+  if (repeats.length) {
+    const what = repeats.map((d) => `day ${d.day} repeats day ${d.repeat_of}`).join(', ');
+    notes.push(`${what.charAt(0).toUpperCase()}${what.slice(1)}, since the coach's meals for ${repeats.length > 1 ? 'those days' : 'that day'} couldn't be fitted to your targets.`);
+  }
+  return notes;
 }
 
 /** Errors for disliked foods still in the plan (validatePlan checks the diet). */

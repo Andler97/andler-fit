@@ -1,5 +1,6 @@
-// Scales W1 to the six calibration people in categories.md with the app's own scaling and validation
-// (supabase/functions/_shared/meal-plan-core.ts) and prints the checks the way check-plan.mjs does.
+// Fits W1 to the six calibration people in categories.md the way the app does (fitPlan in
+// supabase/functions/_shared/meal-plan-core.ts: scaling, a second snack on short days, a repeated day in place of
+// one that can't be fitted, validation) and prints the checks the way check-plan.mjs does.
 //
 //   node docs/meal-plans/scale-w1.mts                           # weight-loss targets, a summary per person
 //   node docs/meal-plans/scale-w1.mts --category maintenance    # or lean_bulk / dirty_bulk (W1 is a weight-loss week)
@@ -13,10 +14,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   dayTotals,
+  FAT_SHARE,
+  fitNotes,
+  fitPlan,
+  KCAL_TOLERANCE,
   mealTotals,
   MEAL_SHARES,
-  scalePlan,
-  validatePlan,
   type ApprovedFood,
   type FoodFacts,
   type PlanCategory,
@@ -104,6 +107,7 @@ const detail = args.includes('--detail');
 
 const name = (id: string) => book.get(id)?.approved?.nameEn ?? book.get(id)?.name ?? id;
 const pad = (v: number | string, n: number) => String(v).padStart(n);
+const pct = (share: number) => Math.round(share * 1000) / 10;
 const fmt = (t: { kcal: number; protein: number; carbs: number; fat: number }) =>
   `${pad(Math.round(t.kcal), 5)} kcal  P ${pad(Math.round(t.protein), 3)}  C ${pad(Math.round(t.carbs), 3)}  F ${pad(Math.round(t.fat), 3)}`;
 
@@ -115,8 +119,9 @@ PEOPLE.forEach((person, idx) => {
   const n = idx + 1;
   if (only && only !== n) return;
   const t = targetsFor(person, category);
-  const days = scalePlan(book, baseline, t, category);
-  const v = validatePlan({ book, days, targets: t, category, diet: 'omnivore' });
+  const fitted = fitPlan({ book, days: baseline, targets: t, category, diet: 'omnivore' });
+  const days = fitted.days;
+  const v = fitted.validation;
   const floorNote = t.kcal === t.floor_kcal ? ' (floor)' : '';
   console.log(`${n}. ${person.label}: ${t.kcal} kcal${floorNote}, protein ${t.protein_g} g, fat ${t.fat_g} g`);
 
@@ -152,7 +157,12 @@ PEOPLE.forEach((person, idx) => {
     failed++;
     console.log(`   FAIL: ${v.errors.length} error(s)`);
     for (const e of v.errors) console.log(`     - ${e}`);
-  } else console.log('   OK: every day within 5 % of kcal, protein >= 95 %, fat 20-35 %');
+  } else {
+    console.log(
+      `   OK: every day within ${pct(KCAL_TOLERANCE)} % of kcal, protein >= 95 %, fat ${pct(FAT_SHARE.min)}-${pct(FAT_SHARE.max)} %`,
+    );
+  }
+  for (const note of fitNotes(days)) console.log(`   ${note}`);
   if (v.warnings.length) console.log(`   ${v.warnings.length} warning(s)${detail ? ':\n     - ' + v.warnings.join('\n     - ') : ' (meal shares; --detail lists them)'}`);
   console.log('');
   summary.push(`${n}. ${person.label.padEnd(38)} ${pad(t.kcal, 5)} kcal  ${v.ok ? 'OK' : `FAIL (${v.errors.length})`}`);

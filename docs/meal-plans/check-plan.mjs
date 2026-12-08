@@ -83,8 +83,10 @@ for (const day of plan.days) {
   const pctFat = ((dayTotal.fat * 9) / dayTotal.kcal) * 100;
   console.log(`  ${'TOTAL'.padEnd(48)} ${fmt(dayTotal)}  fat ${pctFat.toFixed(0)} % of kcal`);
 
-  if (targetKcal && Math.abs(dayTotal.kcal - targetKcal) > targetKcal * 0.05)
-    warnings.push(`Day ${day.day}: ${Math.round(dayTotal.kcal)} kcal is more than 5 % from ${targetKcal}`);
+  // Same limits as the app (KCAL_TOLERANCE, FAT_SHARE in meal-plan-core.ts; owner, 2026-12-09).
+  if (targetKcal && Math.abs(dayTotal.kcal - targetKcal) > targetKcal * 0.075)
+    warnings.push(`Day ${day.day}: ${Math.round(dayTotal.kcal)} kcal is more than 7.5 % from ${targetKcal}`);
+  if (pctFat < 18 || pctFat > 35) warnings.push(`Day ${day.day}: fat is ${pctFat.toFixed(1)} % of kcal (allowed 18–35 %)`);
   if (targetProtein && dayTotal.protein < targetProtein * 0.95)
     warnings.push(`Day ${day.day}: protein ${dayTotal.protein.toFixed(0)} g is under ${targetProtein} g`);
 }

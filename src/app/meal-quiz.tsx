@@ -11,11 +11,14 @@ import {
   loadMealPlanData,
   loadPlanFoods,
   quizFoods,
+  targetsOutOfReach,
   type MealPlanAnswer,
 } from '@/lib/meal-plans';
 import {
   categoryLabel,
+  DIETS,
   FREQUENCIES,
+  pickBaseline,
   QUIZ_FOOD_GROUPS,
   type Diet,
   type FoodBook,
@@ -36,7 +39,7 @@ const DIET_OPTIONS: { key: Diet; label: string; hint: string }[] = [
 interface Loaded {
   book: FoodBook;
   category: PlanCategory;
-  /** Diets with an approved baseline for this category. */
+  /** Diets a plan can be made for in this category (its own baseline or a stand-in). */
   diets: Diet[];
   /** No quiz yet: this is the first plan, so the disclaimer comes before it. */
   firstTime: boolean;
@@ -74,14 +77,15 @@ export default function MealQuiz() {
       try {
         const [data, foods] = await Promise.all([loadMealPlanData(uid), loadPlanFoods()]);
         if (!live) return;
-        if (!data.category) {
+        const category = data.category;
+        if (!category) {
           setLoadError('Set your goal first.');
           return;
         }
         const q = data.quiz;
         if (q) {
           // Saved picks the quiz no longer lists (a food taken out of the quiz) are dropped.
-          const listed = new Set(quizFoods(foods.book, q.diet, data.category).flatMap((g) => g.foods.map((f) => f.id)));
+          const listed = new Set(quizFoods(foods.book, q.diet, category).flatMap((g) => g.foods.map((f) => f.id)));
           setDiet(q.diet);
           setLikes(q.go_to_foods.filter((id) => listed.has(id)));
           setDislikes(q.disliked_foods.filter((id) => listed.has(id)));
@@ -89,8 +93,8 @@ export default function MealQuiz() {
         }
         setLoaded({
           book: foods.book,
-          category: data.category,
-          diets: data.baselines.filter((b) => b.category === data.category).map((b) => b.diet),
+          category,
+          diets: DIETS.filter((d) => pickBaseline(data.baselines, category, d)),
           firstTime: !q,
         });
       } catch (e) {
@@ -349,7 +353,7 @@ function resultFor(answer: Exclude<MealPlanAnswer, { status: 'ok' }>, diet: Diet
     if (answer.reason === 'targets') {
       return {
         title: 'Coming soon',
-        message: `Your daily target of ${answer.kcal ?? ''} kcal is above what the ${label} plan covers for now. Plans for higher targets are coming soon. ${saved}`,
+        message: `${targetsOutOfReach(categoryLabel(answer.category), answer.kcal ?? 0, answer.protein_g)} ${saved}`,
         retry: false,
       };
     }

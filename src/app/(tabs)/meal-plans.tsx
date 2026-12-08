@@ -16,11 +16,22 @@ import {
   planNote,
   rescalePlan,
   sameTargets,
+  targetsOutOfReach,
   weekDays,
   type MealPlanData,
   type PlanFoods,
 } from '@/lib/meal-plans';
-import { categoryLabel, dayTotals, foodName, mealTotals, planFoodIds, type PlanMeal } from '@/lib/meal-plan-core';
+import {
+  categoryLabel,
+  dayTotals,
+  DIETS,
+  fitNotes,
+  foodName,
+  mealTotals,
+  pickBaseline,
+  planFoodIds,
+  type PlanMeal,
+} from '@/lib/meal-plan-core';
 import type { UserMealPlanRow } from '@/types/db';
 import { colors, space } from '@/lib/theme';
 
@@ -42,8 +53,8 @@ export default function MealPlans() {
   const [refreshing, setRefreshing] = useState(false);
   const [rescaling, setRescaling] = useState(false);
   const [rescaleError, setRescaleError] = useState<string | null>(null);
-  /** The goal's new targets are past what the plan can be scaled to (kcal). */
-  const [tooHigh, setTooHigh] = useState<number | null>(null);
+  /** The goal's new targets are past what the plan can be fitted to. */
+  const [outOfReach, setOutOfReach] = useState<{ kcal: number; protein_g?: number } | null>(null);
   /** The baseline week can be scaled to the goal's targets (else a new plan is "coming soon"). */
   const [fits, setFits] = useState(true);
   const [picked, setPicked] = useState<number | null>(null);
@@ -67,9 +78,9 @@ export default function MealPlans() {
       if (a.status === 'ok') {
         await showPlan(a.plan);
         setData((d) => d && { ...d, plan: a.plan });
-        setTooHigh(null);
+        setOutOfReach(null);
       } else if (a.status === 'unsupported' && a.reason === 'targets') {
-        setTooHigh(a.kcal ?? 0);
+        setOutOfReach({ kcal: a.kcal ?? 0, protein_g: a.protein_g });
       } else if (a.status === 'none') {
         setData((d) => d && { ...d, plan: null });
       }
@@ -96,7 +107,7 @@ export default function MealPlans() {
       setFits(ok);
       setData(d);
       setError(null);
-      const ready = d.category != null && d.baselines.some((b) => b.category === d.category) && ok;
+      const ready = d.category != null && !!days && ok;
       if (!d.quiz && ready && !popupShown) {
         popupShown = true;
         setPopup(true);
@@ -109,7 +120,7 @@ export default function MealPlans() {
           rescale();
         }
       } else {
-        setTooHigh(null);
+        setOutOfReach(null);
       }
     } catch (e) {
       if (id === request.current) setError(errorMessage(e, 'Could not load your meal plan.'));
@@ -159,7 +170,7 @@ export default function MealPlans() {
           action={{ title: 'Set goal', onPress: () => router.push('/edit-goal') }}
         />
       );
-    } else if (!baselines.some((b) => b.category === category)) {
+    } else if (!DIETS.some((d) => pickBaseline(baselines, category, d))) {
       body = (
         <Notice
           icon="time-outline"
@@ -176,7 +187,7 @@ export default function MealPlans() {
           action={{ title: 'Retake quiz', onPress: takeQuiz }}
         />
       );
-    } else if (!plan && quiz && !baselines.some((b) => b.category === category && b.diet === quiz.diet)) {
+    } else if (!plan && quiz && !pickBaseline(baselines, category, quiz.diet)) {
       body = (
         <Notice
           icon="time-outline"
@@ -190,7 +201,7 @@ export default function MealPlans() {
         <Notice
           icon="time-outline"
           title="Coming soon"
-          message={`Your daily target of ${data.targets.kcal} kcal is above what the ${label.toLowerCase()} plan covers for now. Plans for higher targets are coming soon.`}
+          message={targetsOutOfReach(label, data.targets.kcal, data.targets.protein_g)}
         />
       );
     } else if (!plan) {
@@ -198,16 +209,16 @@ export default function MealPlans() {
         <Notice
           icon="restaurant-outline"
           title="Your 7-day meal plan"
-          message={`Answer a few quick questions and we'll adapt the coach's ${label.toLowerCase()} week to your targets and the foods you like.`}
+          message={`Answer a few quick questions and we'll fit the coach's week to your ${label.toLowerCase()} targets and the foods you like.`}
           action={{ title: quiz ? 'Retake quiz' : 'Take the quiz', onPress: takeQuiz }}
         />
       );
-    } else if (tooHigh != null) {
+    } else if (outOfReach) {
       body = (
         <Notice
           icon="time-outline"
           title="Coming soon"
-          message={`Your new daily target of ${tooHigh} kcal is above what the ${label.toLowerCase()} plan covers for now. Plans for higher targets are coming soon.`}
+          message={targetsOutOfReach(label, outOfReach.kcal, outOfReach.protein_g)}
         />
       );
     } else {
@@ -232,7 +243,7 @@ export default function MealPlans() {
     <Screen>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: space.lg }} refreshControl={refresh}>
         <Text style={st.h1}>Meal plan</Text>
-        {data?.plan && data.category === data.plan.category && tooHigh == null ? (
+        {data?.plan && data.category === data.plan.category && !outOfReach ? (
           <Text style={st.subtitle}>
             {categoryLabel(data.plan.category)} · {data.plan.targets.kcal} kcal a day
           </Text>
@@ -299,6 +310,7 @@ function PlanView({
   const day = plan.plan.days.find((d) => d.day === index + 1);
   const targets = plan.targets;
   const canLog = date >= minDay;
+  const notes = [...plan.notes, ...fitNotes(plan.plan.days)];
 
   const log = async (meal: PlanMeal, key: string) => {
     if (!uid || logs[key] === 'logging') return;
@@ -397,11 +409,11 @@ function PlanView({
         <Text style={st.muted}>This day has no meals.</Text>
       )}
 
-      {plan.notes.length ? (
+      {notes.length ? (
         <>
           <SectionTitle>What we changed</SectionTitle>
           <Card>
-            {plan.notes.map((n, i) => (
+            {notes.map((n, i) => (
               <Text key={i} style={[st.body, i > 0 && { marginTop: space.xs }]}>
                 • {n}
               </Text>

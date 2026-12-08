@@ -1,13 +1,15 @@
 // meal-plan edge function (JWT required; the user comes from the JWT).
 //
-//   { action: 'generate', quiz }  saves the quiz answers and makes a new plan: the category's baseline, adapted by
-//                                 Claude (swaps within the approved food list), scaled to the user's targets and
-//                                 validated in code. Retries once with the errors, then falls back to the scaled
-//                                 baseline with disliked foods swapped by rules (no AI). 3 runs per user per day.
-//   { action: 'rescale' }         rescales the active plan to the current goal targets, without AI.
+//   { action: 'generate', quiz }  saves the quiz answers and makes a new plan: the category's baseline (or its
+//                                 stand-in, pickBaseline), adapted by Claude (swaps within the approved food list),
+//                                 fitted to the user's targets and validated in code (fitPlan). Retries once with the
+//                                 errors, then falls back to the rules plan (buildRulesPlan, no AI). 3 plans per user
+//                                 per day; runs that end without a plan don't count (owner, 2026-12-09).
+//   { action: 'rescale' }         refits the active plan to the current goal targets, without AI.
 //
 // Answers: { status: 'ok', plan } | { status: 'unsupported', reason: 'baseline' | 'targets', ... }
-//        | { status: 'category_changed', category } | { status: 'none' } | { error } with 4xx/5xx.
+//        | { status: 'failed', error } | { status: 'category_changed', category } | { status: 'none' }
+//        | { error } with 4xx/5xx.
 //
 // Secrets: ANTHROPIC_API_KEY (function secret; without it every plan is the rules fallback).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
@@ -15,21 +17,21 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.18.0';
 import {
   buildFoodBook,
+  buildRulesPlan,
   canUse,
   categoryLabel,
   cleanQuiz,
-  dislikeErrors,
   FOOD_ROLES,
   foodName,
+  fitPlan,
   FREQUENCIES,
   goalCategory,
+  pickBaseline,
   planFoodIds,
   QUIZ_FOOD_GROUPS,
-  scalePlan,
-  swapDislikesByRules,
   swapInMeal,
-  validatePlan,
   type ApprovedRowLike,
+  type Diet,
   type FoodBook,
   type FoodRowLike,
   type GoalTypeKey,
@@ -159,21 +161,20 @@ async function loadBook(admin: Admin, alsoIds: string[] = []): Promise<Book> {
 
 interface Baseline {
   id: string;
+  category: PlanCategory;
+  diet: Diet;
   days: PlanDay[];
 }
 
-async function loadBaseline(admin: Admin, category: PlanCategory, diet: string): Promise<Baseline | null> {
+/** The newest approved baseline for the category and diet, or its stand-in (pickBaseline, owner 2026-12-09). */
+async function loadBaseline(admin: Admin, category: PlanCategory, diet: Diet): Promise<Baseline | null> {
   const { data, error } = await admin
     .from('meal_plan_baselines')
-    .select('id, days')
-    .eq('category', category)
-    .eq('diet', diet)
+    .select('id, category, diet, days')
     .eq('status', 'approved')
-    .order('version', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order('version', { ascending: false });
   if (error) throw error;
-  return (data as Baseline | null) ?? null;
+  return pickBaseline((data ?? []) as Baseline[], category, diet);
 }
 
 interface StoredPlan {
@@ -223,75 +224,83 @@ async function generate(admin: Admin, userId: string, rawQuiz: unknown) {
   const baseline = await loadBaseline(admin, category, quiz.diet);
   if (!baseline) return { status: 'unsupported', reason: 'baseline', category, diet: quiz.diet };
 
-  // The baseline must fit these targets before anything is spent on the agent (e.g. W1 above ~2,200 kcal).
-  const scaledBase = scalePlan(book, baseline.days, targets, category);
-  const pre = validatePlan({ book, days: scaledBase, targets, category, diet: quiz.diet });
-  if (!pre.ok) return { status: 'unsupported', reason: 'targets', category, kcal: targets.kcal };
+  // The baseline (with a vegetarian's meat and fish swapped) must fit these targets before anything is spent on the
+  // agent: a heavy user's protein target at the kcal floor can be out of reach.
+  const pre = buildRulesPlan({ book, days: baseline.days, targets, disliked: new Set(), goTo: new Set(), diet: quiz.diet, category });
+  if (!pre.ok) return unsupportedTargets(category, targets);
 
+  // Runs that ended without a plan don't count (owner, 2026-12-09); one in progress does.
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
   const { count, error: countError } = await admin
     .from('meal_plan_runs')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', userId)
-    .gte('created_at', since);
+    .gte('created_at', since)
+    .neq('outcome', 'error');
   if (countError) throw countError;
   if ((count ?? 0) >= RUNS_PER_DAY) throw new HttpError(429, `You can make ${RUNS_PER_DAY} plans a day. Try again tomorrow.`);
   const { data: run, error: runError } = await admin.from('meal_plan_runs').insert({ user_id: userId }).select('id').single();
   if (runError) throw runError;
+  const endRun = (outcome: 'agent' | 'fallback' | 'error', detail: string) =>
+    admin.from('meal_plan_runs').update({ outcome, detail: detail ? detail.slice(0, 1000) : null }).eq('id', run.id);
 
-  const disliked = new Set(quiz.disliked_foods);
-  const goTo = new Set(quiz.go_to_foods);
-  let result: { source: 'agent' | 'fallback'; days: PlanDay[]; sourceDays: PlanDay[]; validation: PlanValidation; notes: string[] } | null =
-    null;
-  let detail = '';
+  try {
+    const disliked = new Set(quiz.disliked_foods);
+    const goTo = new Set(quiz.go_to_foods);
+    let result: { source: 'agent' | 'fallback'; days: PlanDay[]; sourceDays: PlanDay[]; validation: PlanValidation; notes: string[] } | null =
+      null;
+    let detail = '';
 
-  if (ANTHROPIC_API_KEY) {
-    try {
-      const agent = await runAgent({ book, approvedIds, extraIds, quiz, category, targets, scaledBase });
-      if (agent.ok) result = { source: 'agent', ...agent.plan };
-      else detail = agent.detail;
-    } catch (e) {
-      detail = e instanceof Error ? e.message : String(e);
-      console.error('meal-plan agent failed', detail);
-    }
-  } else {
-    detail = 'ANTHROPIC_API_KEY is not set';
-  }
-
-  if (!result) {
-    const swapped = swapDislikesByRules({ book, days: baseline.days, disliked, goTo, diet: quiz.diet, category });
-    const days = scalePlan(book, swapped.days, targets, category);
-    const v = validatePlan({ book, days, targets, category, diet: quiz.diet });
-    const left = dislikeErrors(book, days, disliked);
-    if (v.ok && !left.length) {
-      const notes = swapped.notes.length ? [`Replaced foods you don't eat: ${swapped.notes.join('; ')}.`] : [];
-      result = { source: 'fallback', days, sourceDays: swapped.days, validation: v, notes };
+    if (ANTHROPIC_API_KEY) {
+      try {
+        const agent = await runAgent({ book, approvedIds, extraIds, quiz, category, targets, scaledBase: pre.days });
+        // The vegetarian swaps were made by rules before the agent saw the week.
+        if (agent.ok) result = { source: 'agent', ...agent.plan, notes: [...pre.notes, ...agent.plan.notes].slice(0, 6) };
+        else detail = agent.detail;
+      } catch (e) {
+        detail = e instanceof Error ? e.message : String(e);
+        console.error('meal-plan agent failed', detail);
+      }
     } else {
-      detail = `${detail} | fallback: ${[...left, ...v.errors].slice(0, 3).join(' ')}`;
+      detail = 'ANTHROPIC_API_KEY is not set';
     }
-  }
 
-  if (!result) {
-    await admin.from('meal_plan_runs').update({ outcome: 'error', detail: detail.slice(0, 1000) }).eq('id', run.id);
-    return { status: 'failed', error: "We couldn't build a plan that fits your answers. Try fewer disliked foods." };
-  }
+    if (!result) {
+      const rules = buildRulesPlan({ book, days: baseline.days, targets, disliked, goTo, diet: quiz.diet, category });
+      if (rules.ok) {
+        result = { source: 'fallback', days: rules.days, sourceDays: rules.sourceDays, validation: rules.validation, notes: rules.notes };
+      } else {
+        detail = `${detail} | fallback: ${rules.validation.errors.slice(0, 3).join(' ')}`;
+      }
+    }
 
-  const plan = await storePlan(admin, {
-    user_id: userId,
-    baseline_id: baseline.id,
-    category,
-    diet: quiz.diet,
-    targets,
-    plan: { days: result.days, source_days: result.sourceDays },
-    source: result.source,
-    validation: result.validation,
-    notes: result.notes,
-  });
-  await admin
-    .from('meal_plan_runs')
-    .update({ outcome: result.source, detail: detail ? detail.slice(0, 1000) : null })
-    .eq('id', run.id);
-  return { status: 'ok', plan };
+    if (!result) {
+      await endRun('error', detail);
+      return { status: 'failed', error: "We couldn't build a plan that fits your answers. Try fewer disliked foods." };
+    }
+
+    const plan = await storePlan(admin, {
+      user_id: userId,
+      baseline_id: baseline.id,
+      category,
+      diet: quiz.diet,
+      targets,
+      plan: { days: result.days, source_days: result.sourceDays },
+      source: result.source,
+      validation: result.validation,
+      notes: result.notes,
+    });
+    await endRun(result.source, detail);
+    return { status: 'ok', plan };
+  } catch (e) {
+    await endRun('error', e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+}
+
+/** Targets the baseline can't be fitted to: too high, or too much protein for the kcal. */
+function unsupportedTargets(category: PlanCategory, targets: PlanTargets) {
+  return { status: 'unsupported', reason: 'targets', category, kcal: targets.kcal, protein_g: targets.protein_g };
 }
 
 // ---------- the agent ----------
@@ -486,11 +495,10 @@ async function runAgent(input: {
     }
 
     const applied = applyAnswer({ book, base: scaledBase, answer, codeToId, approvedIds, quiz, category });
-    const days = scalePlan(book, applied.days, targets, category);
-    const validation = validatePlan({ book, days, targets, category, diet: quiz.diet });
-    const errors = [...applied.errors, ...dislikeErrors(book, days, disliked), ...validation.errors];
+    const fitted = fitPlan({ book, days: applied.days, targets, category, diet: quiz.diet, disliked });
+    const errors = [...applied.errors, ...fitted.validation.errors];
     if (!errors.length) {
-      return { ok: true, plan: { days, sourceDays: applied.days, validation, notes: applied.notes } };
+      return { ok: true, plan: { days: fitted.days, sourceDays: fitted.sourceDays, validation: fitted.validation, notes: applied.notes } };
     }
     detail = `attempt ${attempt}: ${errors.slice(0, 3).join(' ')}`;
     messages.push({ role: 'assistant', content: response.content as Anthropic.Beta.BetaContentBlockParam[] });
@@ -521,14 +529,11 @@ async function rescale(admin: Admin, userId: string) {
   const { book } = await loadBook(admin, planFoodIds(source));
   const { data: quiz } = await admin.from('meal_plan_quiz').select('disliked_foods').eq('user_id', userId).maybeSingle();
   const disliked = new Set<string>((quiz?.disliked_foods as string[] | undefined) ?? []);
-  const days = scalePlan(book, source, targets, category);
-  const validation = validatePlan({ book, days, targets, category, diet: current.diet as QuizAnswers['diet'] });
-  if (!validation.ok || dislikeErrors(book, days, disliked).length) {
-    return { status: 'unsupported', reason: 'targets', category, kcal: targets.kcal };
-  }
+  const fitted = fitPlan({ book, days: source, targets, category, diet: current.diet as Diet, disliked });
+  if (!fitted.ok) return unsupportedTargets(category, targets);
   const { data: updated, error: updateError } = await admin
     .from('user_meal_plans')
-    .update({ targets, plan: { days, source_days: source }, validation })
+    .update({ targets, plan: { days: fitted.days, source_days: fitted.sourceDays }, validation: fitted.validation })
     .eq('id', current.id)
     .select()
     .single();
