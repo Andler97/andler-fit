@@ -1,0 +1,1836 @@
+{
+  "_about": "W1 food keys mapped to real `foods` rows (2026-12-08). USDA SR Legacy first (values fetched from FoodData Central; rows seeded in the same shape as the food-search function writes them). Foods USDA lacks are hand-set rows (source \"custom\", is_public, is_generic) with the typical values from food-values.json, like migration 0006 did for basmati. `veg_mixed` is split into the vegetables each item names (vegSplit, same total grams). `foodId` is filled in from the database after seeding; migrations reference rows by (source, externalId). Built by docs/meal-plans/build-w1-seed.mjs.",
+  "foods": {
+    "egg": {
+      "foodId": "6b25814b-af12-482d-8f03-d9ad108322c3",
+      "source": "usda",
+      "externalId": "171287",
+      "name": "Egg",
+      "generic": true,
+      "existing": true,
+      "per100g": {
+        "kcal": 143,
+        "protein": 12.6,
+        "carbs": 0.7,
+        "fat": 9.5,
+        "sugars": 0.4,
+        "fiber": 0,
+        "satFat": 3.1,
+        "salt": 0.4
+      },
+      "portions": [
+        {
+          "grams": 38,
+          "label": "1 small"
+        },
+        {
+          "grams": 44,
+          "label": "1 medium"
+        },
+        {
+          "grams": 50,
+          "label": "1 large"
+        },
+        {
+          "grams": 56,
+          "label": "1 extra large"
+        },
+        {
+          "grams": 63,
+          "label": "1 jumbo"
+        },
+        {
+          "grams": 243,
+          "label": "1 cup"
+        }
+      ]
+    },
+    "avocado": {
+      "foodId": "062e47ef-0598-4342-b6d2-6daef394a51e",
+      "source": "usda",
+      "externalId": "171705",
+      "name": "Avocados, raw, all commercial varieties",
+      "generic": false,
+      "per100g": {
+        "kcal": 160,
+        "protein": 2,
+        "carbs": 8.5,
+        "fat": 14.7,
+        "sugars": 0.7,
+        "fiber": 6.7,
+        "satFat": 2.1,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 cup, pureed",
+          "grams": 230
+        },
+        {
+          "label": "1 cup, cubes",
+          "grams": 150
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 146
+        },
+        {
+          "label": "1 serving",
+          "grams": 50
+        },
+        {
+          "label": "1 avocado, NS as to Florida or California",
+          "grams": 201
+        }
+      ]
+    },
+    "skyr": {
+      "foodId": "1ed83399-6fb0-4cb1-ba96-9ded924ee9ab",
+      "source": "custom",
+      "externalId": "meal-plan:skyr",
+      "name": "Skyr (plain, 0 %)",
+      "generic": true,
+      "per100g": {
+        "kcal": 63,
+        "protein": 11,
+        "carbs": 4,
+        "fat": 0.2,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "USDA has no skyr; typical plain 0 % label values from food-values.json."
+    },
+    "strained_yogurt": {
+      "foodId": "7679fd58-3d27-4fcb-8a90-f1bfaa41e279",
+      "source": "custom",
+      "externalId": "meal-plan:strained_yogurt",
+      "name": "Strained yogurt (2 %)",
+      "generic": true,
+      "per100g": {
+        "kcal": 75,
+        "protein": 9,
+        "carbs": 4,
+        "fat": 2,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Greek-style strained yogurt 2 %; USDA only has nonfat Greek yogurt. Values from food-values.json."
+    },
+    "oats": {
+      "foodId": "59574a9e-a0c7-4131-b657-bc249a0a2511",
+      "source": "usda",
+      "externalId": "173904",
+      "name": "Cereals, oats, regular and quick, not fortified, dry",
+      "generic": false,
+      "per100g": {
+        "kcal": 379,
+        "protein": 13.2,
+        "carbs": 67.7,
+        "fat": 6.5,
+        "sugars": 1,
+        "fiber": 10.1,
+        "satFat": 1.1,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 cup",
+          "grams": 81
+        },
+        {
+          "label": "0.33 cup",
+          "grams": 27
+        }
+      ]
+    },
+    "blueberries": {
+      "foodId": "d7eecefe-cf95-4cd7-9c22-61727ff9f73d",
+      "source": "usda",
+      "externalId": "171711",
+      "name": "Blueberries, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 57,
+        "protein": 0.7,
+        "carbs": 14.5,
+        "fat": 0.3,
+        "sugars": 10,
+        "fiber": 2.4,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 cup",
+          "grams": 148
+        },
+        {
+          "label": "50 berries",
+          "grams": 68
+        }
+      ]
+    },
+    "raspberries": {
+      "foodId": "e94999a6-e121-4fbe-9c19-8f9f72b953ff",
+      "source": "usda",
+      "externalId": "167755",
+      "name": "Raspberries, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 52,
+        "protein": 1.2,
+        "carbs": 11.9,
+        "fat": 0.7,
+        "sugars": 4.4,
+        "fiber": 6.5,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 pint as purchased, yields",
+          "grams": 312
+        },
+        {
+          "label": "10 raspberries",
+          "grams": 19
+        },
+        {
+          "label": "1 cup",
+          "grams": 123
+        }
+      ]
+    },
+    "kiwi": {
+      "foodId": "c96299df-2756-4842-ba5b-8c10bf3eaa53",
+      "source": "usda",
+      "externalId": "168153",
+      "name": "Kiwifruit, green, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 61,
+        "protein": 1.1,
+        "carbs": 14.7,
+        "fat": 0.5,
+        "sugars": 9,
+        "fiber": 3,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 fruit",
+          "grams": 69
+        },
+        {
+          "label": "1 serving",
+          "grams": 148
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 180
+        }
+      ]
+    },
+    "banana": {
+      "foodId": "c6615b1d-52d7-4cc3-93cd-7f49cad0ce7a",
+      "source": "usda",
+      "externalId": "173944",
+      "name": "Banana",
+      "generic": true,
+      "existing": true,
+      "per100g": {
+        "kcal": 89,
+        "protein": 1.1,
+        "carbs": 22.8,
+        "fat": 0.3,
+        "sugars": 12.2,
+        "fiber": 2.6,
+        "satFat": 0.1,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "grams": 81,
+          "label": "1 extra small"
+        },
+        {
+          "grams": 101,
+          "label": "1 small"
+        },
+        {
+          "grams": 118,
+          "label": "1 medium"
+        },
+        {
+          "grams": 136,
+          "label": "1 large"
+        },
+        {
+          "grams": 152,
+          "label": "1 extra large"
+        },
+        {
+          "grams": 126,
+          "label": "1 serving"
+        },
+        {
+          "grams": 150,
+          "label": "1 cup, sliced"
+        },
+        {
+          "grams": 225,
+          "label": "1 cup, mashed"
+        }
+      ]
+    },
+    "mozzarella": {
+      "foodId": "9187b034-e0dd-4fa1-ac7f-47aeb9f6bd02",
+      "source": "usda",
+      "externalId": "170845",
+      "name": "Cheese, mozzarella, whole milk",
+      "generic": false,
+      "per100g": {
+        "kcal": 299,
+        "protein": 22.2,
+        "carbs": 2.4,
+        "fat": 22.1,
+        "sugars": 0,
+        "fiber": 0,
+        "satFat": 13.9,
+        "salt": 1.2
+      },
+      "portions": [
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        },
+        {
+          "label": "1 cup, shredded",
+          "grams": 112
+        },
+        {
+          "label": "6 slices",
+          "grams": 170
+        }
+      ],
+      "note": "USDA whole-milk mozzarella (299 kcal); fresh mozzarella in brine is closer to 250."
+    },
+    "sirene": {
+      "foodId": "19f94b62-bfa9-436e-b854-1c1639bea51a",
+      "source": "custom",
+      "externalId": "meal-plan:sirene",
+      "name": "Sirene (white brine cheese)",
+      "generic": true,
+      "per100g": {
+        "kcal": 260,
+        "protein": 17,
+        "carbs": 1,
+        "fat": 21,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Bulgarian white brine cheese; USDA feta (173420, 265 kcal) is close but not the same. Values from food-values.json."
+    },
+    "kashkaval": {
+      "foodId": "07690d03-41c3-49c2-a040-87799c3bffa7",
+      "source": "custom",
+      "externalId": "meal-plan:kashkaval",
+      "name": "Kashkaval (yellow cheese)",
+      "generic": true,
+      "per100g": {
+        "kcal": 360,
+        "protein": 25,
+        "carbs": 1,
+        "fat": 28,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Not in USDA. Values from food-values.json."
+    },
+    "parmesan": {
+      "foodId": "faaf156d-fa2a-4e4b-a6ad-e824ddf7c71e",
+      "source": "usda",
+      "externalId": "171247",
+      "name": "Cheese, parmesan, grated",
+      "generic": false,
+      "per100g": {
+        "kcal": 420,
+        "protein": 28.4,
+        "carbs": 13.9,
+        "fat": 27.8,
+        "sugars": 0.1,
+        "fiber": 0,
+        "satFat": 15.4,
+        "salt": 4.5
+      },
+      "portions": [
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        },
+        {
+          "label": "1 cup",
+          "grams": 100
+        },
+        {
+          "label": "1 tbsp",
+          "grams": 5
+        }
+      ],
+      "note": "USDA has grated parmesan, which is what goes on pasta."
+    },
+    "chicken_breast": {
+      "foodId": "c38897bd-5f9b-466b-9e4e-00e4f9c95d34",
+      "source": "usda",
+      "externalId": "171077",
+      "name": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 120,
+        "protein": 22.5,
+        "carbs": 0,
+        "fat": 2.6,
+        "sugars": 0,
+        "fiber": 0,
+        "satFat": 0.6,
+        "salt": 0.1
+      },
+      "portions": [
+        {
+          "label": "4 oz",
+          "grams": 113
+        },
+        {
+          "label": "1 package",
+          "grams": 926
+        },
+        {
+          "label": "1 piece",
+          "grams": 272
+        }
+      ],
+      "note": "Skinless, raw. The existing generic \"Chicken breast\" (USDA 171474) is breast with skin, 172 kcal."
+    },
+    "butter": {
+      "foodId": "ebb1170a-b76a-4075-9541-7a0e8ad4a7ac",
+      "source": "usda",
+      "externalId": "173430",
+      "name": "Butter, without salt",
+      "generic": false,
+      "per100g": {
+        "kcal": 717,
+        "protein": 0.9,
+        "carbs": 0.1,
+        "fat": 81.1,
+        "sugars": 0.1,
+        "fiber": 0,
+        "satFat": 50.5,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 pat",
+          "grams": 5
+        },
+        {
+          "label": "1 tbsp",
+          "grams": 14.2
+        },
+        {
+          "label": "1 stick",
+          "grams": 113
+        },
+        {
+          "label": "1 cup",
+          "grams": 227
+        }
+      ]
+    },
+    "hake": {
+      "foodId": "f171c3b2-e29c-4d54-b640-b10b5073d095",
+      "source": "custom",
+      "externalId": "meal-plan:hake",
+      "name": "Hake",
+      "generic": true,
+      "per100g": {
+        "kcal": 80,
+        "protein": 17,
+        "carbs": 0,
+        "fat": 1,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Not in USDA. Values from food-values.json."
+    },
+    "pangasius": {
+      "foodId": "4cbeb601-cab6-48ac-9f72-b88fb06994eb",
+      "source": "custom",
+      "externalId": "meal-plan:pangasius",
+      "name": "Pangasius",
+      "generic": true,
+      "per100g": {
+        "kcal": 80,
+        "protein": 15,
+        "carbs": 0,
+        "fat": 2.5,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Not in USDA (closest is channel catfish, much fattier). Values from food-values.json."
+    },
+    "sea_bream": {
+      "foodId": "f7678479-61d1-484d-a1db-e86ce00c93a8",
+      "source": "custom",
+      "externalId": "meal-plan:sea_bream",
+      "name": "Sea bream (gilthead)",
+      "generic": true,
+      "per100g": {
+        "kcal": 130,
+        "protein": 20,
+        "carbs": 0,
+        "fat": 5.5,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Not in USDA. Values from food-values.json."
+    },
+    "shrimp": {
+      "foodId": "fdf010a1-b020-483f-ab52-afb783860543",
+      "source": "usda",
+      "externalId": "175179",
+      "name": "Crustaceans, shrimp, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 85,
+        "protein": 20.1,
+        "carbs": 0,
+        "fat": 0.5,
+        "sugars": null,
+        "fiber": null,
+        "satFat": 0.1,
+        "salt": 0.3
+      },
+      "portions": [
+        {
+          "label": "3 oz",
+          "grams": 85
+        }
+      ]
+    },
+    "salmon": {
+      "foodId": "5695c752-dbeb-4ecd-b0ee-9d97113fc63b",
+      "source": "usda",
+      "externalId": "175167",
+      "name": "Fish, salmon, Atlantic, farmed, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 208,
+        "protein": 20.4,
+        "carbs": 0,
+        "fat": 13.4,
+        "sugars": 0,
+        "fiber": 0,
+        "satFat": 3.1,
+        "salt": 0.1
+      },
+      "portions": [
+        {
+          "label": "3 oz",
+          "grams": 85
+        },
+        {
+          "label": "0.5 fillet",
+          "grams": 198
+        }
+      ]
+    },
+    "mackerel": {
+      "foodId": "7b3f351c-4332-4759-8492-03eaa18e92af",
+      "source": "usda",
+      "externalId": "175119",
+      "name": "Fish, mackerel, Atlantic, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 205,
+        "protein": 18.6,
+        "carbs": 0,
+        "fat": 13.9,
+        "sugars": 0,
+        "fiber": 0,
+        "satFat": 3.3,
+        "salt": 0.2
+      },
+      "portions": [
+        {
+          "label": "3 oz",
+          "grams": 85
+        },
+        {
+          "label": "1 fillet",
+          "grams": 112
+        }
+      ]
+    },
+    "sea_bass": {
+      "foodId": "69be32b1-5a0f-4ee4-a113-aac5dced249c",
+      "source": "usda",
+      "externalId": "175142",
+      "name": "Fish, sea bass, mixed species, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 97,
+        "protein": 18.4,
+        "carbs": 0,
+        "fat": 2,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "USDA mixed species (97 kcal); farmed European sea bass is fattier (~125)."
+    },
+    "rice_cooked": {
+      "foodId": "6b8ec65d-e52c-4e89-98bb-2d5c8724a540",
+      "source": "usda",
+      "externalId": "2708408",
+      "name": "White rice (cooked)",
+      "generic": true,
+      "existing": true,
+      "per100g": {
+        "kcal": 129,
+        "protein": 2.7,
+        "carbs": 28,
+        "fat": 0.3,
+        "sugars": 0.1,
+        "fiber": 0.4,
+        "satFat": 0.1,
+        "salt": 0.6
+      },
+      "portions": [
+        {
+          "grams": 158,
+          "label": "1 cup, cooked"
+        }
+      ]
+    },
+    "basmati_cooked": {
+      "foodId": "eab5195f-a2b8-40ff-8865-06341da50b76",
+      "source": "off",
+      "externalId": "20720155",
+      "name": "Basmati rice (cooked)",
+      "generic": true,
+      "existing": true,
+      "per100g": {
+        "kcal": 125,
+        "protein": 2.8,
+        "carbs": 26.5,
+        "fat": 0.7,
+        "sugars": 0.1,
+        "fiber": 0.6,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": []
+    },
+    "potato_boiled": {
+      "foodId": "9301bc7d-4e57-4129-8b8e-4d1887d97091",
+      "source": "usda",
+      "externalId": "170438",
+      "name": "Potatoes, boiled, cooked in skin, flesh, without salt",
+      "generic": false,
+      "per100g": {
+        "kcal": 87,
+        "protein": 1.9,
+        "carbs": 20.1,
+        "fat": 0.1,
+        "sugars": 0.9,
+        "fiber": 1.8,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "0.5 cup",
+          "grams": 78
+        },
+        {
+          "label": "1 potato",
+          "grams": 136
+        }
+      ]
+    },
+    "red_beans": {
+      "foodId": "c8b677aa-8c03-45bd-bad6-91e858879bed",
+      "source": "usda",
+      "externalId": "174285",
+      "name": "Beans, kidney, red, mature seeds, canned, drained solids",
+      "generic": false,
+      "per100g": {
+        "kcal": 124,
+        "protein": 8,
+        "carbs": 21.5,
+        "fat": 1.1,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": []
+    },
+    "pasta_dry": {
+      "foodId": "145b8da9-b597-42fa-b92c-f020a8e488b3",
+      "source": "usda",
+      "externalId": "169736",
+      "name": "Pasta, dry, enriched",
+      "generic": false,
+      "per100g": {
+        "kcal": 371,
+        "protein": 13,
+        "carbs": 74.7,
+        "fat": 1.5,
+        "sugars": 2.7,
+        "fiber": 3.2,
+        "satFat": 0.3,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 cup shells",
+          "grams": 64
+        },
+        {
+          "label": "2 oz",
+          "grams": 57
+        },
+        {
+          "label": "1 cup rotini",
+          "grams": 96
+        },
+        {
+          "label": "1 cup elbows",
+          "grams": 122
+        },
+        {
+          "label": "1 cup spaghetti",
+          "grams": 91
+        },
+        {
+          "label": "1 cup penne",
+          "grams": 95
+        },
+        {
+          "label": "1 cup farfalle",
+          "grams": 81
+        },
+        {
+          "label": "1 cup lasagna",
+          "grams": 90
+        }
+      ]
+    },
+    "tortilla": {
+      "foodId": "0f903fd8-f5e4-4684-9044-06d4b797190b",
+      "source": "usda",
+      "externalId": "175037",
+      "name": "Tortillas, ready-to-bake or -fry, flour, refrigerated",
+      "generic": false,
+      "per100g": {
+        "kcal": 306,
+        "protein": 8.2,
+        "carbs": 49.4,
+        "fat": 8,
+        "sugars": 3.7,
+        "fiber": 3.5,
+        "satFat": 2.9,
+        "salt": 1.8
+      },
+      "portions": [
+        {
+          "label": "1 tortilla",
+          "grams": 117
+        },
+        {
+          "label": "1 package",
+          "grams": 407
+        },
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        },
+        {
+          "label": "1 tortilla medium",
+          "grams": 30
+        }
+      ]
+    },
+    "rye_sourdough": {
+      "foodId": "1158c957-6f52-40b5-aa31-6958b9f5a79d",
+      "source": "usda",
+      "externalId": "172684",
+      "name": "Bread, rye",
+      "generic": false,
+      "per100g": {
+        "kcal": 259,
+        "protein": 8.5,
+        "carbs": 48.3,
+        "fat": 3.3,
+        "sugars": 3.9,
+        "fiber": 5.8,
+        "satFat": 0.6,
+        "salt": 1.5
+      },
+      "portions": [
+        {
+          "label": "1 slice, snack-size",
+          "grams": 7
+        },
+        {
+          "label": "1 slice, thin",
+          "grams": 25
+        },
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        },
+        {
+          "label": "1 slice, regular",
+          "grams": 32
+        }
+      ],
+      "note": "USDA rye bread; dark rye sourdough is similar."
+    },
+    "rice_cake": {
+      "foodId": "945793dd-602c-4674-89aa-04caf6f954f6",
+      "source": "usda",
+      "externalId": "170250",
+      "name": "Snacks, rice cakes, brown rice, plain, unsalted",
+      "generic": false,
+      "per100g": {
+        "kcal": 387,
+        "protein": 8.2,
+        "carbs": 81.5,
+        "fat": 2.8,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": []
+    },
+    "rusk": {
+      "foodId": "978e8a36-2f3b-413f-9ff8-3158cc1c3bae",
+      "source": "custom",
+      "externalId": "meal-plan:rusk",
+      "name": "Rusks (plain)",
+      "generic": true,
+      "per100g": {
+        "kcal": 400,
+        "protein": 12,
+        "carbs": 70,
+        "fat": 6,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "USDA only has zwieback, which is sweetened; plain rusks from food-values.json."
+    },
+    "almonds": {
+      "foodId": "2fa361f4-b60c-43e5-a3fa-ba122f412aa9",
+      "source": "usda",
+      "externalId": "170567",
+      "name": "Nuts, almonds",
+      "generic": false,
+      "per100g": {
+        "kcal": 579,
+        "protein": 21.2,
+        "carbs": 21.6,
+        "fat": 49.9,
+        "sugars": 4.4,
+        "fiber": 12.5,
+        "satFat": 3.8,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        },
+        {
+          "label": "1 almond",
+          "grams": 1.2
+        },
+        {
+          "label": "1 cup, whole",
+          "grams": 143
+        },
+        {
+          "label": "1 cup, slivered",
+          "grams": 108
+        },
+        {
+          "label": "1 cup, ground",
+          "grams": 95
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 92
+        }
+      ]
+    },
+    "cashews": {
+      "foodId": "80fbabc2-8a0f-438f-a91f-a09635c3e1d8",
+      "source": "usda",
+      "externalId": "170162",
+      "name": "Nuts, cashew nuts, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 553,
+        "protein": 18.2,
+        "carbs": 30.2,
+        "fat": 43.9,
+        "sugars": 5.9,
+        "fiber": 3.3,
+        "satFat": 7.8,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        }
+      ]
+    },
+    "dark_chocolate_80": {
+      "foodId": "b79daa9f-a924-47d5-9e88-07e3fd3cca77",
+      "source": "usda",
+      "externalId": "170273",
+      "name": "Chocolate, dark, 70-85% cacao solids",
+      "generic": false,
+      "per100g": {
+        "kcal": 598,
+        "protein": 7.8,
+        "carbs": 45.9,
+        "fat": 42.6,
+        "sugars": 24,
+        "fiber": 10.9,
+        "satFat": 24.5,
+        "salt": 0.1
+      },
+      "portions": [
+        {
+          "label": "1 oz",
+          "grams": 28.35
+        },
+        {
+          "label": "1 bar",
+          "grams": 101
+        }
+      ],
+      "note": "USDA 70–85 % cacao (598 kcal, 46 g carbs incl. 11 g fibre)."
+    },
+    "protein_bar": {
+      "foodId": "420711fb-34ac-4357-9d18-2b9f0b238e6b",
+      "source": "custom",
+      "externalId": "meal-plan:protein_bar",
+      "name": "Protein bar",
+      "generic": true,
+      "per100g": {
+        "kcal": 360,
+        "protein": 33,
+        "carbs": 30,
+        "fat": 13,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "A typical bar (~200 kcal per 60 g, ≥15 g protein, no sugar or palm oil). Values from food-values.json."
+    },
+    "smoked_salmon": {
+      "foodId": "a74dbf7f-b0ba-47b7-9cda-f8b13028a56c",
+      "source": "usda",
+      "externalId": "173687",
+      "name": "Fish, salmon, chinook, smoked",
+      "generic": false,
+      "per100g": {
+        "kcal": 117,
+        "protein": 18.3,
+        "carbs": 0,
+        "fat": 4.3,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": []
+    },
+    "tomato_sauce": {
+      "foodId": "73ab6fea-04c7-421b-afb4-1a4efd79e387",
+      "source": "usda",
+      "externalId": "171192",
+      "name": "Sauce, pasta, spaghetti/marinara, ready-to-serve",
+      "generic": false,
+      "per100g": {
+        "kcal": 50,
+        "protein": 1.4,
+        "carbs": 7.4,
+        "fat": 1.6,
+        "sugars": null,
+        "fiber": null,
+        "satFat": null,
+        "salt": null
+      },
+      "portions": [],
+      "note": "Ready-to-serve marinara; buy one with no added sugar or seed oils."
+    },
+    "red_pepper": {
+      "foodId": "e75b89de-f75e-4fee-8bb0-3ccb8fd8d26c",
+      "source": "usda",
+      "externalId": "170108",
+      "name": "Peppers, sweet, red, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 26,
+        "protein": 1,
+        "carbs": 6,
+        "fat": 0.3,
+        "sugars": 4.2,
+        "fiber": 2.1,
+        "satFat": 0.1,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 small",
+          "grams": 74
+        },
+        {
+          "label": "1 medium",
+          "grams": 119
+        },
+        {
+          "label": "1 large",
+          "grams": 164
+        },
+        {
+          "label": "1 tablespoon",
+          "grams": 9.3
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 92
+        },
+        {
+          "label": "1 cup, chopped",
+          "grams": 149
+        },
+        {
+          "label": "1 ring",
+          "grams": 10
+        }
+      ]
+    },
+    "spinach": {
+      "foodId": "9f5c2c05-e6d1-4a5a-8393-befae1655b9a",
+      "source": "usda",
+      "externalId": "168462",
+      "name": "Spinach, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 23,
+        "protein": 2.9,
+        "carbs": 3.6,
+        "fat": 0.4,
+        "sugars": 0.4,
+        "fiber": 2.2,
+        "satFat": 0.1,
+        "salt": 0.2
+      },
+      "portions": [
+        {
+          "label": "1 bunch",
+          "grams": 340
+        },
+        {
+          "label": "1 leaf",
+          "grams": 10
+        },
+        {
+          "label": "1 cup",
+          "grams": 30
+        },
+        {
+          "label": "1 package",
+          "grams": 284
+        }
+      ]
+    },
+    "lettuce": {
+      "foodId": "a69aeec3-84a3-4d70-840d-874ae29b546d",
+      "source": "usda",
+      "externalId": "169247",
+      "name": "Lettuce, cos or romaine, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 17,
+        "protein": 1.2,
+        "carbs": 3.3,
+        "fat": 0.3,
+        "sugars": 1.2,
+        "fiber": 2.1,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 cup shredded",
+          "grams": 47
+        },
+        {
+          "label": "1 leaf inner",
+          "grams": 6
+        },
+        {
+          "label": "1 head",
+          "grams": 626
+        },
+        {
+          "label": "1 leaf outer",
+          "grams": 28
+        },
+        {
+          "label": "1 serving",
+          "grams": 85
+        }
+      ]
+    },
+    "tomato": {
+      "foodId": "3a2c84fe-7303-4878-8018-1349503b22d4",
+      "source": "usda",
+      "externalId": "170457",
+      "name": "Tomatoes, red, ripe, raw, year round average",
+      "generic": false,
+      "per100g": {
+        "kcal": 18,
+        "protein": 0.9,
+        "carbs": 3.9,
+        "fat": 0.2,
+        "sugars": 2.6,
+        "fiber": 1.2,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 medium whole",
+          "grams": 123
+        },
+        {
+          "label": "1 slice, medium",
+          "grams": 20
+        },
+        {
+          "label": "1 large whole",
+          "grams": 182
+        },
+        {
+          "label": "1 cherry",
+          "grams": 17
+        },
+        {
+          "label": "1 Italian tomato",
+          "grams": 62
+        },
+        {
+          "label": "1 slice, thin/small",
+          "grams": 15
+        },
+        {
+          "label": "1 cup, chopped or sliced",
+          "grams": 180
+        },
+        {
+          "label": "1 small whole",
+          "grams": 91
+        },
+        {
+          "label": "1 slice, thick/large",
+          "grams": 27
+        },
+        {
+          "label": "1 cup cherry tomatoes",
+          "grams": 149
+        }
+      ]
+    },
+    "cucumber": {
+      "foodId": "e0c4cd29-5287-4c4c-8e64-3d1e3ca8f001",
+      "source": "usda",
+      "externalId": "168409",
+      "name": "Cucumber, with peel, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 15,
+        "protein": 0.7,
+        "carbs": 3.6,
+        "fat": 0.1,
+        "sugars": 1.7,
+        "fiber": 0.5,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 cucumber",
+          "grams": 301
+        },
+        {
+          "label": "0.5 cup slices",
+          "grams": 52
+        }
+      ]
+    },
+    "onion": {
+      "foodId": "4fde7071-8692-4e74-8fb6-fac272a5613a",
+      "source": "usda",
+      "externalId": "170000",
+      "name": "Onions, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 40,
+        "protein": 1.1,
+        "carbs": 9.3,
+        "fat": 0.1,
+        "sugars": 4.2,
+        "fiber": 1.7,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 small",
+          "grams": 70
+        },
+        {
+          "label": "1 medium",
+          "grams": 110
+        },
+        {
+          "label": "1 large",
+          "grams": 150
+        },
+        {
+          "label": "1 cup, chopped",
+          "grams": 160
+        },
+        {
+          "label": "1 slice, medium",
+          "grams": 14
+        },
+        {
+          "label": "10 rings",
+          "grams": 60
+        },
+        {
+          "label": "1 tbsp chopped",
+          "grams": 10
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 115
+        },
+        {
+          "label": "1 slice, thin",
+          "grams": 9
+        },
+        {
+          "label": "1 slice, large",
+          "grams": 38
+        }
+      ]
+    },
+    "broccoli": {
+      "foodId": "2cddee4d-6838-4651-87b1-8cb4e4f77a86",
+      "source": "usda",
+      "externalId": "170379",
+      "name": "Broccoli, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 34,
+        "protein": 2.8,
+        "carbs": 6.6,
+        "fat": 0.4,
+        "sugars": 1.7,
+        "fiber": 2.6,
+        "satFat": 0.1,
+        "salt": 0.1
+      },
+      "portions": [
+        {
+          "label": "1 bunch",
+          "grams": 608
+        },
+        {
+          "label": "0.5 cup, chopped or diced",
+          "grams": 44
+        },
+        {
+          "label": "1 stalk",
+          "grams": 151
+        },
+        {
+          "label": "1 spear",
+          "grams": 31
+        },
+        {
+          "label": "1 serving",
+          "grams": 148
+        },
+        {
+          "label": "1 cup chopped",
+          "grams": 91
+        }
+      ]
+    },
+    "beetroot": {
+      "foodId": "07cfe8d9-88c1-4c59-9c92-700060af3e8f",
+      "source": "usda",
+      "externalId": "169146",
+      "name": "Beets, cooked, boiled, drained",
+      "generic": false,
+      "per100g": {
+        "kcal": 44,
+        "protein": 1.7,
+        "carbs": 10,
+        "fat": 0.2,
+        "sugars": 8,
+        "fiber": 2,
+        "satFat": 0,
+        "salt": 0.2
+      },
+      "portions": [
+        {
+          "label": "2 beets",
+          "grams": 100
+        },
+        {
+          "label": "0.5 cup slices",
+          "grams": 85
+        }
+      ]
+    },
+    "mushrooms": {
+      "foodId": "fa55f39b-a63a-4a08-aa3b-c64a51d832de",
+      "source": "usda",
+      "externalId": "169251",
+      "name": "Mushrooms, white, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 22,
+        "protein": 3.1,
+        "carbs": 3.3,
+        "fat": 0.3,
+        "sugars": 2,
+        "fiber": 1,
+        "satFat": 0.1,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 small",
+          "grams": 10
+        },
+        {
+          "label": "1 medium",
+          "grams": 18
+        },
+        {
+          "label": "1 large",
+          "grams": 23
+        },
+        {
+          "label": "1 cup, pieces or slices",
+          "grams": 70
+        },
+        {
+          "label": "1 slice",
+          "grams": 6
+        },
+        {
+          "label": "1 cup, whole",
+          "grams": 96
+        },
+        {
+          "label": "0.5 cup pieces",
+          "grams": 35
+        }
+      ]
+    },
+    "basil": {
+      "foodId": "21ff4e70-7844-4c01-812b-7d7f44e410d8",
+      "source": "usda",
+      "externalId": "172232",
+      "name": "Basil, fresh",
+      "generic": false,
+      "per100g": {
+        "kcal": 23,
+        "protein": 3.2,
+        "carbs": 2.7,
+        "fat": 0.6,
+        "sugars": 0.3,
+        "fiber": 1.6,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "2 tbsp, chopped",
+          "grams": 5.3
+        },
+        {
+          "label": "5 leaves",
+          "grams": 2.5
+        },
+        {
+          "label": "0.25 cup leaves, whole",
+          "grams": 6
+        }
+      ]
+    },
+    "cabbage": {
+      "foodId": "7eb036c7-dc76-45ae-93e5-12bc4deba496",
+      "source": "usda",
+      "externalId": "169975",
+      "name": "Cabbage, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 25,
+        "protein": 1.3,
+        "carbs": 5.8,
+        "fat": 0.1,
+        "sugars": 3.2,
+        "fiber": 2.5,
+        "satFat": 0,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 leaf, large",
+          "grams": 33
+        },
+        {
+          "label": "1 head, medium",
+          "grams": 908
+        },
+        {
+          "label": "1 cup, chopped",
+          "grams": 89
+        },
+        {
+          "label": "1 cup, shredded",
+          "grams": 70
+        },
+        {
+          "label": "1 leaf, medium",
+          "grams": 23
+        },
+        {
+          "label": "1 leaf",
+          "grams": 15
+        },
+        {
+          "label": "1 head, large",
+          "grams": 1248
+        },
+        {
+          "label": "1 head, small",
+          "grams": 714
+        }
+      ]
+    },
+    "carrot": {
+      "foodId": "9ca4c4a0-037c-4a89-b022-8a76696d3521",
+      "source": "usda",
+      "externalId": "170393",
+      "name": "Carrots, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 41,
+        "protein": 0.9,
+        "carbs": 9.6,
+        "fat": 0.2,
+        "sugars": 4.7,
+        "fiber": 2.8,
+        "satFat": 0,
+        "salt": 0.2
+      },
+      "portions": [
+        {
+          "label": "1 small",
+          "grams": 50
+        },
+        {
+          "label": "1 medium",
+          "grams": 61
+        },
+        {
+          "label": "1 large",
+          "grams": 72
+        },
+        {
+          "label": "1 cup grated",
+          "grams": 110
+        },
+        {
+          "label": "1 slice",
+          "grams": 3
+        },
+        {
+          "label": "1 strip large",
+          "grams": 7
+        },
+        {
+          "label": "1 cup chopped",
+          "grams": 128
+        },
+        {
+          "label": "1 strip medium",
+          "grams": 4
+        },
+        {
+          "label": "1 cup strips or slices",
+          "grams": 122
+        }
+      ]
+    },
+    "garlic": {
+      "foodId": "44454cc6-d97d-4cf7-a437-9995472c4882",
+      "source": "usda",
+      "externalId": "169230",
+      "name": "Garlic, raw",
+      "generic": false,
+      "per100g": {
+        "kcal": 149,
+        "protein": 6.4,
+        "carbs": 33.1,
+        "fat": 0.5,
+        "sugars": 1,
+        "fiber": 2.1,
+        "satFat": 0.1,
+        "salt": 0
+      },
+      "portions": [
+        {
+          "label": "1 tsp",
+          "grams": 2.8
+        },
+        {
+          "label": "1 clove",
+          "grams": 3
+        },
+        {
+          "label": "3 cloves",
+          "grams": 9
+        },
+        {
+          "label": "1 cup",
+          "grams": 136
+        }
+      ]
+    }
+  },
+  "vegSplit": {
+    "1.breakfast": [
+      [
+        "red_pepper",
+        90,
+        "1 red pepper"
+      ],
+      [
+        "spinach",
+        30,
+        "a handful"
+      ]
+    ],
+    "1.lunch": [
+      [
+        "lettuce",
+        70
+      ],
+      [
+        "tomato",
+        70
+      ],
+      [
+        "cucumber",
+        70
+      ],
+      [
+        "onion",
+        40
+      ]
+    ],
+    "1.snack": [
+      [
+        "tomato",
+        80,
+        "slices"
+      ]
+    ],
+    "1.dinner": [
+      [
+        "broccoli",
+        250,
+        "boiled, unlimited"
+      ]
+    ],
+    "2.lunch": [
+      [
+        "red_pepper",
+        50
+      ],
+      [
+        "lettuce",
+        50
+      ],
+      [
+        "tomato",
+        50
+      ]
+    ],
+    "2.dinner": [
+      [
+        "beetroot",
+        200,
+        "beet and onion salad, or a green salad"
+      ],
+      [
+        "onion",
+        50
+      ]
+    ],
+    "3.breakfast": [
+      [
+        "mushrooms",
+        90
+      ],
+      [
+        "spinach",
+        30,
+        "a handful"
+      ]
+    ],
+    "3.lunch": [
+      [
+        "mushrooms",
+        60
+      ],
+      [
+        "red_pepper",
+        55
+      ],
+      [
+        "basil",
+        5,
+        "fresh"
+      ]
+    ],
+    "3.dinner": [
+      [
+        "red_pepper",
+        125
+      ],
+      [
+        "broccoli",
+        125
+      ]
+    ],
+    "4.lunch": [
+      [
+        "cabbage",
+        120
+      ],
+      [
+        "carrot",
+        60
+      ],
+      [
+        "red_pepper",
+        60
+      ],
+      [
+        "onion",
+        50
+      ],
+      [
+        "garlic",
+        10
+      ]
+    ],
+    "4.dinner": [
+      [
+        "lettuce",
+        80
+      ],
+      [
+        "cucumber",
+        85
+      ],
+      [
+        "tomato",
+        85
+      ]
+    ],
+    "5.breakfast": [
+      [
+        "tomato",
+        120
+      ],
+      [
+        "spinach",
+        30,
+        "a handful"
+      ]
+    ],
+    "5.lunch": [
+      [
+        "lettuce",
+        60
+      ],
+      [
+        "spinach",
+        60
+      ],
+      [
+        "cucumber",
+        60
+      ],
+      [
+        "tomato",
+        60
+      ],
+      [
+        "red_pepper",
+        60
+      ]
+    ],
+    "5.dinner": [
+      [
+        "lettuce",
+        80,
+        "salad of choice"
+      ],
+      [
+        "tomato",
+        85
+      ],
+      [
+        "cucumber",
+        85
+      ]
+    ],
+    "6.breakfast": [
+      [
+        "cucumber",
+        60
+      ],
+      [
+        "tomato",
+        60
+      ]
+    ],
+    "6.lunch": [
+      [
+        "onion",
+        60
+      ],
+      [
+        "red_pepper",
+        70
+      ],
+      [
+        "carrot",
+        50
+      ],
+      [
+        "tomato",
+        60
+      ],
+      [
+        "garlic",
+        10
+      ]
+    ],
+    "6.snack": [
+      [
+        "tomato",
+        80
+      ]
+    ],
+    "6.dinner": [
+      [
+        "red_pepper",
+        90,
+        "roasted"
+      ],
+      [
+        "onion",
+        60,
+        "roasted"
+      ],
+      [
+        "carrot",
+        60,
+        "roasted"
+      ],
+      [
+        "broccoli",
+        90,
+        "roasted"
+      ]
+    ],
+    "7.lunch": [
+      [
+        "broccoli",
+        250,
+        "boiled"
+      ]
+    ],
+    "7.dinner": [
+      [
+        "broccoli",
+        250,
+        "or a salad"
+      ]
+    ]
+  },
+  "overrides": {
+    "3.dinner.rice_cooked": "basmati_cooked"
+  }
+}
