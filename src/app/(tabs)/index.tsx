@@ -18,6 +18,7 @@ import { addDays, dayLabel, dayPhrase, dayTitle, todayLocalISO } from '@/lib/dat
 import { MEALS, deleteEntry, loadDay, mealRange, sumEntries } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import { fmtNum } from '@/lib/food';
+import { goalCategory, type PlanCategory } from '@/lib/meal-plan-core';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
 import { colors, space } from '@/lib/theme';
 
@@ -106,6 +107,7 @@ export default function Today() {
 
   const totals = sumEntries(entries);
   const target = goal?.daily_calorie_target ?? null;
+  const category = goal ? goalCategory(goal) : 'weight_loss';
   const remaining = target != null ? Math.round(target - totals.kcal) : null;
   const label = dayLabel(day, today);
 
@@ -183,6 +185,7 @@ export default function Today() {
             label={m.label}
             entries={entries.filter((e) => e.meal_type === m.key)}
             dailyKcal={target}
+            category={category}
             onAdd={() => pressMeal(m.key)}
             onDelete={remove}
             swipes={swipes}
@@ -238,6 +241,7 @@ function MealCard({
   label,
   entries,
   dailyKcal,
+  category,
   onAdd,
   onDelete,
   swipes,
@@ -246,12 +250,13 @@ function MealCard({
   label: string;
   entries: FoodLogEntry[];
   dailyKcal: number | null;
+  category: PlanCategory;
   onAdd: () => void;
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
   swipes: RefObject<SwipeTracker>;
 }) {
   const kcal = Math.round(sumEntries(entries).kcal);
-  const range = dailyKcal ? mealRange(dailyKcal, meal) : null;
+  const range = dailyKcal ? mealRange(dailyKcal, meal, category) : null;
   // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; swipe an entry left
   // (or long-press it) to delete it. The card is only a touch target: no button role (RN-web would render a
   // <button> around the + <button>) and not grouped for screen readers, which use the labelled + instead.

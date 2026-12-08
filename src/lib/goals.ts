@@ -1,5 +1,6 @@
 import { todayLocalISO } from '@/lib/dates';
 import { ageFromBirthDate, bmr, macroTargets, tdee, type MacroTargets } from '@/lib/nutrition';
+import { DEFAULT_RATE_KG_PER_WEEK } from '@/lib/meal-plan-core';
 import { supabase } from '@/lib/supabase';
 import type { ActivityLevel, Goal, GoalType, Profile, Sex } from '@/types/db';
 
@@ -11,6 +12,15 @@ export interface GoalDraft {
   heightCm: number;
   weightKg: number;
   targetWeightKg: number | null;
+  /** kg per week. Chosen in the form for gain goals (lean or dirty bulk); see `goalRate`. */
+  rateKgPerWeek: number | null;
+}
+
+/** The rate a goal is saved with: the chosen one for gain, the default for weight loss, none for recomp. */
+export function goalRate(goalType: GoalType, chosen: number | null): number | null {
+  if (goalType === 'recomp') return null;
+  if (goalType === 'lose_weight') return DEFAULT_RATE_KG_PER_WEEK;
+  return chosen ?? DEFAULT_RATE_KG_PER_WEEK;
 }
 
 export interface SavedGoalContext {
@@ -45,7 +55,13 @@ export async function loadGoalContext(uid: string, profile: Profile | null): Pro
   return {
     lastWeightKg,
     draft: {
-      ...(goal ? { goalType: goal.goal_type, targetWeightKg: toNum(goal.target_weight_kg) } : {}),
+      ...(goal
+        ? {
+            goalType: goal.goal_type,
+            targetWeightKg: toNum(goal.target_weight_kg),
+            rateKgPerWeek: toNum(goal.rate_kg_per_week),
+          }
+        : {}),
       ...(profile?.sex ? { sex: profile.sex } : {}),
       ...(profile ? { activity: profile.activity_level } : {}),
       ...(profile?.birth_date ? { age: ageFromBirthDate(profile.birth_date) } : {}),
@@ -65,11 +81,13 @@ export async function saveGoal(
   opts: { profile: Profile | null; lastWeightKg: number | null },
 ): Promise<MacroTargets> {
   const { profile } = opts;
+  const rate = goalRate(draft.goalType, draft.rateKgPerWeek);
   const targets = macroTargets({
     goalType: draft.goalType,
     tdee: tdee(bmr({ sex: draft.sex, weightKg: draft.weightKg, heightCm: draft.heightCm, age: draft.age }), draft.activity),
     weightKg: draft.weightKg,
     sex: draft.sex,
+    rateKgPerWeek: rate ?? undefined,
   });
 
   // The form only asks for age: keep a stored birth date while it still yields the same age.
@@ -105,6 +123,7 @@ export async function saveGoal(
     goal_type: draft.goalType,
     start_weight_kg: draft.weightKg,
     target_weight_kg: draft.targetWeightKg,
+    rate_kg_per_week: rate,
     daily_calorie_target: targets.kcal,
     protein_g: targets.protein_g,
     carbs_g: targets.carbs_g,

@@ -1,16 +1,14 @@
+import { MEAL_BAND, MEAL_SHARES, type PlanCategory } from '@/lib/meal-plan-core';
 import { supabase } from '@/lib/supabase';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
 
-/** Diary meals in display order, with each meal's share of the daily calorie target. */
-export const MEALS: { key: MealType; label: string; share: number }[] = [
-  { key: 'breakfast', label: 'Breakfast', share: 0.25 },
-  { key: 'lunch', label: 'Lunch', share: 0.3 },
-  { key: 'dinner', label: 'Dinner', share: 0.3 },
-  { key: 'snack', label: 'Snack', share: 0.15 },
+/** Diary meals in display order. Each meal's share of the daily target depends on the category (`MEAL_SHARES`). */
+export const MEALS: { key: MealType; label: string }[] = [
+  { key: 'breakfast', label: 'Breakfast' },
+  { key: 'lunch', label: 'Lunch' },
+  { key: 'dinner', label: 'Dinner' },
+  { key: 'snack', label: 'Snack' },
 ];
-
-/** Recommended band around a meal's share of the daily target. */
-const BAND = 0.15;
 
 export function isMealType(v: unknown): v is MealType {
   return MEALS.some((m) => m.key === v);
@@ -20,10 +18,14 @@ export function mealLabel(meal: MealType): string {
   return MEALS.find((m) => m.key === meal)?.label ?? meal;
 }
 
-export function mealRange(dailyKcal: number, meal: MealType): { low: number; high: number } {
-  const share = MEALS.find((m) => m.key === meal)?.share ?? 0;
-  const target = dailyKcal * share;
-  return { low: Math.round(target * (1 - BAND)), high: Math.round(target * (1 + BAND)) };
+/** Recommended kcal band for one meal: the category's share of the daily target, ±15 %. */
+export function mealRange(
+  dailyKcal: number,
+  meal: MealType,
+  category: PlanCategory,
+): { low: number; high: number } {
+  const target = dailyKcal * MEAL_SHARES[category][meal];
+  return { low: Math.round(target * (1 - MEAL_BAND)), high: Math.round(target * (1 + MEAL_BAND)) };
 }
 
 export type Totals = { kcal: number; protein: number; carbs: number; fat: number };

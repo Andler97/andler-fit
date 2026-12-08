@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Pill, Screen } from '@/components/kit';
 import { loadGoalContext, saveGoal } from '@/lib/goals';
+import { KCAL_PER_KG } from '@/lib/nutrition';
+import {
+  DIRTY_BULK_RATE_KG_PER_WEEK,
+  LEAN_BULK_RATE_KG_PER_WEEK,
+  goalCategory,
+} from '@/lib/meal-plan-core';
 import { useAuth } from '@/providers/auth';
 import type { ActivityLevel, GoalType, Sex } from '@/types/db';
 import { colors, space } from '@/lib/theme';
@@ -10,6 +16,11 @@ const GOALS: { key: GoalType; label: string }[] = [
   { key: 'lose_weight', label: 'Lose weight' },
   { key: 'gain_muscle', label: 'Gain muscle' },
   { key: 'recomp', label: 'Recomp' },
+];
+/** Gain goals pick a pace (owner, 2026-12-08); it decides the surplus and the meal-plan category. */
+const BULKS: { rate: number; label: string }[] = [
+  { rate: LEAN_BULK_RATE_KG_PER_WEEK, label: 'Lean bulk' },
+  { rate: DIRTY_BULK_RATE_KG_PER_WEEK, label: 'Dirty bulk' },
 ];
 const SEXES: { key: Sex; label: string }[] = [
   { key: 'male', label: 'Male' },
@@ -32,6 +43,7 @@ const ACTIVITIES: { key: ActivityLevel; label: string }[] = [
 export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone?: () => void }) {
   const { session, profile, refreshProfile } = useAuth();
   const [goalType, setGoalType] = useState<GoalType>('lose_weight');
+  const [bulkRate, setBulkRate] = useState(LEAN_BULK_RATE_KG_PER_WEEK);
   const [sex, setSex] = useState<Sex>('male');
   const [activity, setActivity] = useState<ActivityLevel>('moderate');
   const [age, setAge] = useState('30');
@@ -50,6 +62,10 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
       .then(({ draft, lastWeightKg: last }) => {
         if (!active) return;
         if (draft.goalType) setGoalType(draft.goalType);
+        if (draft.goalType === 'gain_muscle') {
+          const lean = goalCategory({ goal_type: 'gain_muscle', rate_kg_per_week: draft.rateKgPerWeek }) === 'lean_bulk';
+          setBulkRate(lean ? LEAN_BULK_RATE_KG_PER_WEEK : DIRTY_BULK_RATE_KG_PER_WEEK);
+        }
         if (draft.sex) setSex(draft.sex);
         if (draft.activity) setActivity(draft.activity);
         if (draft.age != null) setAge(String(draft.age));
@@ -82,7 +98,16 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
       setSaving(true);
       await saveGoal(
         uid,
-        { goalType, sex, activity, age: ageN, heightCm: heightN, weightKg: weightN, targetWeightKg: targetN },
+        {
+          goalType,
+          sex,
+          activity,
+          age: ageN,
+          heightCm: heightN,
+          weightKg: weightN,
+          targetWeightKg: targetN,
+          rateKgPerWeek: goalType === 'gain_muscle' ? bulkRate : null,
+        },
         { profile, lastWeightKg },
       );
       await refreshProfile();
@@ -113,6 +138,20 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
             <Pill key={g.key} label={g.label} active={goalType === g.key} onPress={() => setGoalType(g.key)} />
           ))}
         </View>
+
+        {goalType === 'gain_muscle' ? (
+          <>
+            <Text style={s.label}>Pace</Text>
+            <View style={s.row}>
+              {BULKS.map((b) => (
+                <Pill key={b.label} label={b.label} active={bulkRate === b.rate} onPress={() => setBulkRate(b.rate)} />
+              ))}
+            </View>
+            <Text style={s.hint}>
+              {`About +${bulkRate} kg a week (+${Math.round((bulkRate * KCAL_PER_KG) / 7)} kcal a day).`}
+            </Text>
+          </>
+        ) : null}
 
         <Text style={s.label}>Sex</Text>
         <View style={s.row}>
@@ -167,6 +206,7 @@ const s = StyleSheet.create({
   h1: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: space.lg },
   label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: 8, marginTop: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap' },
+  hint: { fontSize: 13, color: colors.muted, marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: space.md },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.card },
 });

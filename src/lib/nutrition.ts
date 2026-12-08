@@ -1,3 +1,4 @@
+import { DEFAULT_RATE_KG_PER_WEEK } from '@/lib/meal-plan-core';
 import type { ActivityLevel, GoalType, Sex } from '@/types/db';
 
 const ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
@@ -8,7 +9,7 @@ const ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
   very_active: 1.9,
 };
 
-const KCAL_PER_KG = 7700; // approx energy in 1 kg body mass
+export const KCAL_PER_KG = 7700; // approx energy in 1 kg body mass
 
 export function ageFromBirthDate(birthDate: string, now: Date = new Date()): number {
   const b = new Date(birthDate);
@@ -45,7 +46,7 @@ export function macroTargets(params: {
   sex: Sex;
   rateKgPerWeek?: number;
 }): MacroTargets {
-  const { goalType, tdee, weightKg, sex, rateKgPerWeek = 0.5 } = params;
+  const { goalType, tdee, weightKg, sex, rateKgPerWeek = DEFAULT_RATE_KG_PER_WEEK } = params;
   const dailyDelta = (rateKgPerWeek * KCAL_PER_KG) / 7;
 
   let kcal: number;
