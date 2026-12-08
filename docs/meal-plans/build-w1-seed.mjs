@@ -7,40 +7,13 @@
 //
 // Rows are referenced by (source, external_id), never by generated ids, so the migration replays on any database.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fv, map, resolveW1, w1 } from './w1-plan.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const w1 = JSON.parse(readFileSync(join(here, 'examples', 'W1-weight-loss-1500.json'), 'utf8'));
-const map = JSON.parse(readFileSync(join(here, 'food-map.json'), 'utf8'));
-const fv = JSON.parse(readFileSync(join(here, 'food-values.json'), 'utf8')).foods;
-
-const roleOf = (key) => fv[key]?.role ?? (key === 'basmati_cooked' ? 'carb' : 'veg');
-
-/** W1 with veg_mixed split and every item pointing at a mapped food key. */
-function resolvePlan() {
-  return w1.days.map((d) => ({
-    day: d.day,
-    tip: d.tip,
-    meals: d.meals.map((m) => {
-      const items = [];
-      for (const it of m.items) {
-        if (it.food === 'veg_mixed') {
-          const split = map.vegSplit[`${d.day}.${m.meal}`];
-          if (!split) throw new Error(`no veg split for day ${d.day} ${m.meal}`);
-          for (const [key, grams, label] of split) items.push({ key, grams, role: 'veg', label: label ?? null });
-          continue;
-        }
-        const key = map.overrides[`${d.day}.${m.meal}.${it.food}`] ?? it.food;
-        if (!map.foods[key]) throw new Error(`unmapped food "${key}"`);
-        items.push({ key, grams: it.grams, role: roleOf(it.food), label: it.label ?? null });
-      }
-      return { meal: m.meal, ref: m.ref, name: m.name, display: m.display ?? null, items };
-    }),
-  }));
-}
 
 const KEYS = ['kcal', 'protein', 'carbs', 'fat'];
 const total = (items, per100) => {
@@ -171,7 +144,7 @@ end $$;
   return lines.join('\n');
 }
 
-const plan = resolvePlan();
+const plan = resolveW1();
 recheck(plan);
 if (process.argv.includes('--write')) {
   const out = join(root, 'supabase', 'migrations', '0009_seed_w1.sql');

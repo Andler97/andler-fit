@@ -1,0 +1,1981 @@
+{
+  "_about": "DRAFT approved food list for meal plans (meal_plan_foods), waiting for the owner's approval. status: w1 = used in W1 (row in food-map.json), new = proposed swap (row below, inserted by the seed), pending = USDA lookup still to do. role drives swaps (same role only) and scaling (categories.md); minG/maxG/stepG bound and round scaled grams; unitG/unitEn name one piece; shopByCount makes the shopping list count pieces; group is the shopping-list section; tags feed the food rules and the quiz food groups (oily_fish, legume, whole_grain, nuts, dairy, eggs; vegetables and fruit come from the role).",
+  "status": "draft (2026-12-08)",
+  "foods": {
+    "egg": {
+      "status": "w1",
+      "nameEn": "Egg",
+      "nameBg": "Яйце",
+      "role": "protein",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 110,
+      "maxG": 275,
+      "stepG": 55,
+      "unitG": 55,
+      "unitEn": "egg",
+      "shopByCount": true,
+      "tags": [
+        "eggs"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "171287"
+      }
+    },
+    "skyr": {
+      "status": "w1",
+      "nameEn": "Skyr (plain)",
+      "nameBg": "Скир",
+      "role": "protein",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 40,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:skyr"
+      }
+    },
+    "strained_yogurt": {
+      "status": "w1",
+      "nameEn": "Strained yogurt (2 %)",
+      "nameBg": "Цедено кисело мляко (2 %)",
+      "role": "protein",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 50,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:strained_yogurt"
+      }
+    },
+    "cottage_cheese": {
+      "status": "new",
+      "nameEn": "Cottage cheese (1 %)",
+      "nameBg": "Извара",
+      "role": "protein",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 50,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "173417",
+        "name": "Cheese, cottage, lowfat, 1% milkfat",
+        "generic": false,
+        "per100g": {
+          "kcal": 72,
+          "protein": 12.4,
+          "carbs": 2.7,
+          "fat": 1,
+          "sugars": 2.7,
+          "fiber": 0,
+          "satFat": 0.6,
+          "salt": 1
+        },
+        "portions": [
+          {
+            "label": "4 oz",
+            "grams": 113
+          },
+          {
+            "label": "1 cup",
+            "grams": 226
+          }
+        ]
+      }
+    },
+    "tofu_firm": {
+      "status": "new",
+      "nameEn": "Firm tofu",
+      "nameBg": "Тофу",
+      "role": "protein",
+      "vegetarian": true,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "172475",
+        "name": "Tofu, raw, firm, prepared with calcium sulfate",
+        "generic": false,
+        "per100g": {
+          "kcal": 144,
+          "protein": 17.3,
+          "carbs": 2.8,
+          "fat": 8.7,
+          "sugars": null,
+          "fiber": 2.3,
+          "satFat": 1.3,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "0.5 cup",
+            "grams": 126
+          },
+          {
+            "label": "0.25 block",
+            "grams": 81
+          }
+        ]
+      }
+    },
+    "chicken_breast": {
+      "status": "w1",
+      "nameEn": "Chicken breast (skinless)",
+      "nameBg": "Пилешко филе",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "poultry"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "171077"
+      }
+    },
+    "turkey_breast": {
+      "status": "pending",
+      "nameEn": "Turkey breast",
+      "nameBg": "Пуешко филе",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "poultry"
+      ],
+      "note": "USDA lookup still to do (API limit).",
+      "food": null
+    },
+    "beef_lean": {
+      "status": "pending",
+      "nameEn": "Lean beef mince (90/10)",
+      "nameBg": "Постна телешка кайма",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 200,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "red_meat"
+      ],
+      "note": "For the bulks (lean red meat once or twice a week). USDA lookup still to do.",
+      "food": null
+    },
+    "hake": {
+      "status": "w1",
+      "nameEn": "Hake",
+      "nameBg": "Хек",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "lean_fish"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:hake"
+      }
+    },
+    "cod": {
+      "status": "new",
+      "nameEn": "Cod",
+      "nameBg": "Треска",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "lean_fish"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "171955",
+        "name": "Fish, cod, Atlantic, raw",
+        "generic": false,
+        "per100g": {
+          "kcal": 82,
+          "protein": 17.8,
+          "carbs": 0,
+          "fat": 0.7,
+          "sugars": 0,
+          "fiber": 0,
+          "satFat": 0.1,
+          "salt": 0.1
+        },
+        "portions": [
+          {
+            "label": "1 fillet",
+            "grams": 231
+          },
+          {
+            "label": "3 oz",
+            "grams": 85
+          }
+        ]
+      }
+    },
+    "pangasius": {
+      "status": "w1",
+      "nameEn": "Pangasius",
+      "nameBg": "Пангасиус",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "lean_fish"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:pangasius"
+      }
+    },
+    "sea_bream": {
+      "status": "w1",
+      "nameEn": "Sea bream",
+      "nameBg": "Ципура",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "lean_fish"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:sea_bream"
+      }
+    },
+    "sea_bass": {
+      "status": "w1",
+      "nameEn": "Sea bass",
+      "nameBg": "Лаврак",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "oily_fish"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "175142"
+      }
+    },
+    "salmon": {
+      "status": "w1",
+      "nameEn": "Salmon",
+      "nameBg": "Сьомга",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "oily_fish"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "175167"
+      }
+    },
+    "trout": {
+      "status": "new",
+      "nameEn": "Trout",
+      "nameBg": "Пъстърва",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "oily_fish"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "175154",
+        "name": "Fish, trout, rainbow, wild, raw",
+        "generic": false,
+        "per100g": {
+          "kcal": 119,
+          "protein": 20.5,
+          "carbs": 0,
+          "fat": 3.5,
+          "sugars": null,
+          "fiber": 0,
+          "satFat": 0.7,
+          "salt": 0.1
+        },
+        "portions": [
+          {
+            "label": "1 fillet",
+            "grams": 159
+          },
+          {
+            "label": "3 oz",
+            "grams": 85
+          }
+        ]
+      }
+    },
+    "mackerel": {
+      "status": "w1",
+      "nameEn": "Mackerel",
+      "nameBg": "Скумрия",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "oily_fish"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "175119"
+      }
+    },
+    "smoked_salmon": {
+      "status": "w1",
+      "nameEn": "Smoked salmon",
+      "nameBg": "Пушена сьомга",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 30,
+      "maxG": 100,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "fish",
+        "oily_fish"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "173687"
+      }
+    },
+    "shrimp": {
+      "status": "w1",
+      "nameEn": "Shrimp",
+      "nameBg": "Скариди",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "seafood"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "175179"
+      }
+    },
+    "mussels": {
+      "status": "new",
+      "nameEn": "Mussels",
+      "nameBg": "Миди",
+      "role": "protein",
+      "vegetarian": false,
+      "treat": false,
+      "group": "protein",
+      "minG": 100,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "seafood"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "174216",
+        "name": "Mollusks, mussel, blue, raw",
+        "generic": false,
+        "per100g": {
+          "kcal": 86,
+          "protein": 11.9,
+          "carbs": 3.7,
+          "fat": 2.2,
+          "sugars": 0,
+          "fiber": 0,
+          "satFat": 0.4,
+          "salt": 0.7
+        },
+        "portions": [
+          {
+            "label": "1 small",
+            "grams": 10
+          },
+          {
+            "label": "1 medium",
+            "grams": 16
+          },
+          {
+            "label": "1 large",
+            "grams": 20
+          },
+          {
+            "label": "1 oz",
+            "grams": 28.35
+          },
+          {
+            "label": "1 cup",
+            "grams": 150
+          },
+          {
+            "label": "3 oz",
+            "grams": 85
+          }
+        ]
+      }
+    },
+    "protein_bar": {
+      "status": "w1",
+      "nameEn": "Protein bar",
+      "nameBg": "Протеиново блокче",
+      "role": "protein",
+      "vegetarian": true,
+      "treat": false,
+      "group": "snacks",
+      "minG": 60,
+      "maxG": 60,
+      "stepG": 60,
+      "unitG": 60,
+      "unitEn": "bar",
+      "shopByCount": true,
+      "tags": [],
+      "note": "Pick one without palm oil or gelatin, sugar not among the first ingredients.",
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:protein_bar"
+      }
+    },
+    "oats": {
+      "status": "w1",
+      "nameEn": "Oats",
+      "nameBg": "Овесени ядки",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 20,
+      "maxG": 100,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "whole_grain"
+      ],
+      "note": "Dry weight.",
+      "food": {
+        "source": "usda",
+        "externalId": "173904"
+      }
+    },
+    "rice_cooked": {
+      "status": "w1",
+      "nameEn": "White rice (cooked)",
+      "nameBg": "Бял ориз (сварен)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 80,
+      "maxG": 350,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "cooked"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "2708408"
+      }
+    },
+    "basmati_cooked": {
+      "status": "w1",
+      "nameEn": "Basmati rice (cooked)",
+      "nameBg": "Басмати ориз (сварен)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 80,
+      "maxG": 350,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "cooked"
+      ],
+      "food": {
+        "source": "off",
+        "externalId": "20720155"
+      }
+    },
+    "quinoa_cooked": {
+      "status": "new",
+      "nameEn": "Quinoa (cooked)",
+      "nameBg": "Киноа (сварена)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 80,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "whole_grain",
+        "cooked"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "168917",
+        "name": "Quinoa, cooked",
+        "generic": false,
+        "per100g": {
+          "kcal": 120,
+          "protein": 4.4,
+          "carbs": 21.3,
+          "fat": 1.9,
+          "sugars": 0.9,
+          "fiber": 2.8,
+          "satFat": 0.2,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 cup",
+            "grams": 185
+          }
+        ]
+      }
+    },
+    "bulgur_cooked": {
+      "status": "pending",
+      "nameEn": "Bulgur (cooked)",
+      "nameBg": "Булгур (сварен)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 80,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "whole_grain",
+        "cooked"
+      ],
+      "note": "USDA lookup still to do (API limit).",
+      "food": null
+    },
+    "potato_boiled": {
+      "status": "w1",
+      "nameEn": "Potatoes (boiled)",
+      "nameBg": "Картофи (варени)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 80,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "cooked"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "170438"
+      }
+    },
+    "sweet_potato": {
+      "status": "new",
+      "nameEn": "Sweet potato (baked)",
+      "nameBg": "Сладък картоф (печен)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 100,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "cooked"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "168483",
+        "name": "Sweet potato, cooked, baked in skin, flesh, without salt",
+        "generic": false,
+        "per100g": {
+          "kcal": 90,
+          "protein": 2,
+          "carbs": 20.7,
+          "fat": 0.2,
+          "sugars": 6.5,
+          "fiber": 3.3,
+          "satFat": 0.1,
+          "salt": 0.1
+        },
+        "portions": [
+          {
+            "label": "1 small",
+            "grams": 60
+          },
+          {
+            "label": "1 medium",
+            "grams": 114
+          },
+          {
+            "label": "1 large",
+            "grams": 180
+          },
+          {
+            "label": "1 cup",
+            "grams": 200
+          }
+        ]
+      }
+    },
+    "pasta_dry": {
+      "status": "w1",
+      "nameEn": "Pasta",
+      "nameBg": "Паста",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 50,
+      "maxG": 120,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "note": "Dry weight.",
+      "food": {
+        "source": "usda",
+        "externalId": "169736"
+      }
+    },
+    "red_beans": {
+      "status": "w1",
+      "nameEn": "Red kidney beans (canned, drained)",
+      "nameBg": "Червен боб (консерва, отцеден)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 40,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "legume"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "174285"
+      }
+    },
+    "lentils_cooked": {
+      "status": "new",
+      "nameEn": "Lentils (cooked)",
+      "nameBg": "Леща (сварена)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 80,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "legume",
+        "cooked"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "172421",
+        "name": "Lentils, mature seeds, cooked, boiled, without salt",
+        "generic": false,
+        "per100g": {
+          "kcal": 116,
+          "protein": 9,
+          "carbs": 20.1,
+          "fat": 0.4,
+          "sugars": 1.8,
+          "fiber": 7.9,
+          "satFat": 0.1,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 cup",
+            "grams": 198
+          },
+          {
+            "label": "1 tbsp",
+            "grams": 12.3
+          }
+        ]
+      }
+    },
+    "chickpeas_cooked": {
+      "status": "new",
+      "nameEn": "Chickpeas (cooked)",
+      "nameBg": "Нахут (сварен)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 80,
+      "maxG": 300,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "legume",
+        "cooked"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "173757",
+        "name": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",
+        "generic": false,
+        "per100g": {
+          "kcal": 164,
+          "protein": 8.9,
+          "carbs": 27.4,
+          "fat": 2.6,
+          "sugars": 4.8,
+          "fiber": 7.6,
+          "satFat": 0.3,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 cup",
+            "grams": 164
+          }
+        ]
+      }
+    },
+    "tortilla": {
+      "status": "w1",
+      "nameEn": "Tortilla",
+      "nameBg": "Тортила",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 60,
+      "maxG": 120,
+      "stepG": 60,
+      "unitG": 60,
+      "unitEn": "tortilla",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "175037"
+      }
+    },
+    "rye_sourdough": {
+      "status": "w1",
+      "nameEn": "Rye sourdough bread",
+      "nameBg": "Ръжен хляб с квас",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 40,
+      "maxG": 120,
+      "stepG": 40,
+      "unitG": 40,
+      "unitEn": "slice",
+      "shopByCount": true,
+      "tags": [
+        "whole_grain"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "172684"
+      }
+    },
+    "rice_cake": {
+      "status": "w1",
+      "nameEn": "Rice cake",
+      "nameBg": "Оризовка",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "snacks",
+      "minG": 9,
+      "maxG": 36,
+      "stepG": 9,
+      "unitG": 9,
+      "unitEn": "rice cake",
+      "shopByCount": true,
+      "tags": [
+        "whole_grain"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "170250"
+      }
+    },
+    "rusk": {
+      "status": "w1",
+      "nameEn": "Rusk (plain)",
+      "nameBg": "Сухар",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 10,
+      "maxG": 40,
+      "stepG": 10,
+      "unitG": 10,
+      "unitEn": "rusk",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:rusk"
+      }
+    },
+    "whole_milk": {
+      "status": "new",
+      "nameEn": "Whole milk",
+      "nameBg": "Прясно мляко (3 %)",
+      "role": "carb",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 100,
+      "maxG": 500,
+      "stepG": 50,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "note": "Mostly for the bulks.",
+      "food": {
+        "source": "usda",
+        "externalId": "2705385",
+        "name": "Milk",
+        "generic": true,
+        "existing": true,
+        "per100g": {
+          "kcal": 61,
+          "protein": 3.3,
+          "carbs": 4.6,
+          "fat": 3.2,
+          "sugars": 4.8,
+          "fiber": 0,
+          "satFat": 1.9,
+          "salt": 0.1
+        },
+        "portions": []
+      }
+    },
+    "blueberries": {
+      "status": "w1",
+      "nameEn": "Blueberries",
+      "nameBg": "Боровинки",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 50,
+      "maxG": 200,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "171711"
+      }
+    },
+    "raspberries": {
+      "status": "w1",
+      "nameEn": "Raspberries",
+      "nameBg": "Малини",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 50,
+      "maxG": 200,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "167755"
+      }
+    },
+    "strawberries": {
+      "status": "new",
+      "nameEn": "Strawberries",
+      "nameBg": "Ягоди",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 50,
+      "maxG": 250,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "167762",
+        "name": "Strawberries, raw",
+        "generic": false,
+        "per100g": {
+          "kcal": 32,
+          "protein": 0.7,
+          "carbs": 7.7,
+          "fat": 0.3,
+          "sugars": 4.9,
+          "fiber": 2,
+          "satFat": 0,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 small",
+            "grams": 7
+          },
+          {
+            "label": "1 medium",
+            "grams": 12
+          },
+          {
+            "label": "1 large",
+            "grams": 18
+          },
+          {
+            "label": "1 extra large",
+            "grams": 27
+          },
+          {
+            "label": "1 cup, pureed",
+            "grams": 232
+          },
+          {
+            "label": "1 cup, sliced",
+            "grams": 166
+          },
+          {
+            "label": "1 pint as purchased, yields",
+            "grams": 357
+          },
+          {
+            "label": "1 cup, halves",
+            "grams": 152
+          },
+          {
+            "label": "1 serving",
+            "grams": 147
+          },
+          {
+            "label": "1 cup, whole",
+            "grams": 144
+          }
+        ]
+      }
+    },
+    "kiwi": {
+      "status": "w1",
+      "nameEn": "Kiwi",
+      "nameBg": "Киви",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 75,
+      "maxG": 225,
+      "stepG": 75,
+      "unitG": 75,
+      "unitEn": "kiwi",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "168153"
+      }
+    },
+    "banana": {
+      "status": "w1",
+      "nameEn": "Banana",
+      "nameBg": "Банан",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 60,
+      "maxG": 240,
+      "stepG": 60,
+      "unitG": 120,
+      "unitEn": "banana",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "173944"
+      }
+    },
+    "apple": {
+      "status": "new",
+      "nameEn": "Apple",
+      "nameBg": "Ябълка",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 90,
+      "maxG": 360,
+      "stepG": 90,
+      "unitG": 180,
+      "unitEn": "apple",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "2709215",
+        "name": "Apple",
+        "generic": true,
+        "existing": true,
+        "per100g": {
+          "kcal": 61,
+          "protein": 0.2,
+          "carbs": 14.8,
+          "fat": 0.2,
+          "sugars": 12.1,
+          "fiber": 2.1,
+          "satFat": 0,
+          "salt": 0
+        },
+        "portions": []
+      }
+    },
+    "pear": {
+      "status": "new",
+      "nameEn": "Pear",
+      "nameBg": "Круша",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 90,
+      "maxG": 360,
+      "stepG": 90,
+      "unitG": 180,
+      "unitEn": "pear",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169118",
+        "name": "Pears, raw",
+        "generic": false,
+        "per100g": {
+          "kcal": 57,
+          "protein": 0.4,
+          "carbs": 15.2,
+          "fat": 0.1,
+          "sugars": 9.8,
+          "fiber": 3.1,
+          "satFat": 0,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 small",
+            "grams": 148
+          },
+          {
+            "label": "1 medium",
+            "grams": 178
+          },
+          {
+            "label": "1 large",
+            "grams": 230
+          },
+          {
+            "label": "1 serving",
+            "grams": 166
+          },
+          {
+            "label": "1 cup, cubes",
+            "grams": 161
+          },
+          {
+            "label": "1 cup, slices",
+            "grams": 140
+          }
+        ]
+      }
+    },
+    "orange": {
+      "status": "new",
+      "nameEn": "Orange",
+      "nameBg": "Портокал",
+      "role": "fruit",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 130,
+      "maxG": 260,
+      "stepG": 130,
+      "unitG": 130,
+      "unitEn": "orange",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169097",
+        "name": "Oranges, raw, all commercial varieties",
+        "generic": false,
+        "per100g": {
+          "kcal": 47,
+          "protein": 0.9,
+          "carbs": 11.8,
+          "fat": 0.1,
+          "sugars": 9.4,
+          "fiber": 2.4,
+          "satFat": 0,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 small",
+            "grams": 96
+          },
+          {
+            "label": "1 large",
+            "grams": 184
+          },
+          {
+            "label": "1 cup, sections",
+            "grams": 180
+          },
+          {
+            "label": "1 fruit",
+            "grams": 131
+          }
+        ]
+      }
+    },
+    "avocado": {
+      "status": "w1",
+      "nameEn": "Avocado",
+      "nameBg": "Авокадо",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 30,
+      "maxG": 120,
+      "stepG": 30,
+      "unitG": 120,
+      "unitEn": "avocado",
+      "shopByCount": true,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "171705"
+      }
+    },
+    "butter": {
+      "status": "w1",
+      "nameEn": "Butter",
+      "nameBg": "Масло",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 5,
+      "maxG": 5,
+      "stepG": 5,
+      "unitG": 5,
+      "unitEn": "tsp",
+      "shopByCount": false,
+      "tags": [
+        "cooking_fat"
+      ],
+      "note": "Cooking fat: 1 tsp per cooked meal, never scaled.",
+      "food": {
+        "source": "usda",
+        "externalId": "173430"
+      }
+    },
+    "olive_oil": {
+      "status": "new",
+      "nameEn": "Extra virgin olive oil",
+      "nameBg": "Зехтин (екстра върджин)",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 5,
+      "maxG": 15,
+      "stepG": 5,
+      "unitG": 5,
+      "unitEn": "tsp",
+      "shopByCount": false,
+      "tags": [
+        "olive_oil"
+      ],
+      "note": "Salads only, 1 tsp to 1 tbsp; not in weight-loss plans.",
+      "food": {
+        "source": "usda",
+        "externalId": "2710186",
+        "name": "Olive oil",
+        "generic": true,
+        "existing": true,
+        "per100g": {
+          "kcal": 900,
+          "protein": 0,
+          "carbs": 0,
+          "fat": 100,
+          "sugars": 0,
+          "fiber": 0,
+          "satFat": 15.5,
+          "salt": 0
+        },
+        "portions": []
+      }
+    },
+    "mozzarella": {
+      "status": "w1",
+      "nameEn": "Mozzarella",
+      "nameBg": "Моцарела",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 20,
+      "maxG": 125,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "170845"
+      }
+    },
+    "sirene": {
+      "status": "w1",
+      "nameEn": "Sirene (white brine cheese)",
+      "nameBg": "Сирене",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 10,
+      "maxG": 60,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:sirene"
+      }
+    },
+    "kashkaval": {
+      "status": "w1",
+      "nameEn": "Kashkaval (yellow cheese)",
+      "nameBg": "Кашкавал",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 10,
+      "maxG": 60,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "custom",
+        "externalId": "meal-plan:kashkaval"
+      }
+    },
+    "parmesan": {
+      "status": "w1",
+      "nameEn": "Parmesan (grated)",
+      "nameBg": "Пармезан (настърган)",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "dairy",
+      "minG": 5,
+      "maxG": 30,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "dairy"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "171247"
+      }
+    },
+    "almonds": {
+      "status": "w1",
+      "nameEn": "Almonds",
+      "nameBg": "Бадеми",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "snacks",
+      "minG": 10,
+      "maxG": 40,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "nuts"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "170567"
+      }
+    },
+    "cashews": {
+      "status": "w1",
+      "nameEn": "Cashews",
+      "nameBg": "Кашу",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "snacks",
+      "minG": 10,
+      "maxG": 40,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "nuts"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "170162"
+      }
+    },
+    "walnuts": {
+      "status": "new",
+      "nameEn": "Walnuts",
+      "nameBg": "Орехи",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "snacks",
+      "minG": 10,
+      "maxG": 40,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [
+        "nuts",
+        "omega3"
+      ],
+      "food": {
+        "source": "usda",
+        "externalId": "170187",
+        "name": "Nuts, walnuts, english",
+        "generic": false,
+        "per100g": {
+          "kcal": 654,
+          "protein": 15.2,
+          "carbs": 13.7,
+          "fat": 65.2,
+          "sugars": 2.6,
+          "fiber": 6.7,
+          "satFat": 6.1,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 cup, ground",
+            "grams": 80
+          },
+          {
+            "label": "1 cup, chopped",
+            "grams": 117
+          },
+          {
+            "label": "1 cup, in shell, edible yield",
+            "grams": 28
+          },
+          {
+            "label": "1 cup pieces or chips",
+            "grams": 120
+          },
+          {
+            "label": "1 cup shelled",
+            "grams": 100
+          },
+          {
+            "label": "1 oz",
+            "grams": 28.35
+          }
+        ]
+      }
+    },
+    "peanut_butter": {
+      "status": "new",
+      "nameEn": "Peanut butter (100 % peanuts)",
+      "nameBg": "Фъстъчено масло (100 % фъстъци)",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 10,
+      "maxG": 30,
+      "stepG": 5,
+      "unitG": 15,
+      "unitEn": "tbsp",
+      "shopByCount": false,
+      "tags": [
+        "nuts"
+      ],
+      "note": "Only peanuts (and salt): no palm oil, no sugar.",
+      "food": {
+        "source": "usda",
+        "externalId": "172470",
+        "name": "Peanut butter, smooth style, without salt",
+        "generic": false,
+        "per100g": {
+          "kcal": 598,
+          "protein": 22.2,
+          "carbs": 22.3,
+          "fat": 51.4,
+          "sugars": 10.5,
+          "fiber": 5,
+          "satFat": 10.3,
+          "salt": 0
+        },
+        "portions": [
+          {
+            "label": "1 cup",
+            "grams": 258
+          },
+          {
+            "label": "2 tbsp",
+            "grams": 32
+          }
+        ]
+      }
+    },
+    "dark_chocolate_80": {
+      "status": "w1",
+      "nameEn": "Dark chocolate (80 %)",
+      "nameBg": "Черен шоколад (80 %)",
+      "role": "fat",
+      "vegetarian": true,
+      "treat": false,
+      "group": "snacks",
+      "minG": 10,
+      "maxG": 20,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "170273"
+      }
+    },
+    "ice_cream": {
+      "status": "new",
+      "nameEn": "Ice cream (vanilla, no palm oil)",
+      "nameBg": "Сладолед (ванилия, без палмово масло)",
+      "role": "treat",
+      "vegetarian": true,
+      "treat": true,
+      "group": "snacks",
+      "minG": 50,
+      "maxG": 150,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "note": "Dirty bulk only. Milk or cream based: no palm oil or \"vegetable fats\".",
+      "food": {
+        "source": "usda",
+        "externalId": "167575",
+        "name": "Ice creams, vanilla",
+        "generic": false,
+        "per100g": {
+          "kcal": 207,
+          "protein": 3.5,
+          "carbs": 23.6,
+          "fat": 11,
+          "sugars": 21.2,
+          "fiber": 0.7,
+          "satFat": 6.8,
+          "salt": 0.2
+        },
+        "portions": [
+          {
+            "label": "1 serving 1/2 cup",
+            "grams": 66
+          }
+        ]
+      }
+    },
+    "tomato_sauce": {
+      "status": "w1",
+      "nameEn": "Tomato sauce (passata)",
+      "nameBg": "Доматен сос",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "pantry",
+      "minG": 40,
+      "maxG": 200,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "note": "No added sugar.",
+      "food": {
+        "source": "usda",
+        "externalId": "171192"
+      }
+    },
+    "red_pepper": {
+      "status": "w1",
+      "nameEn": "Red pepper",
+      "nameBg": "Червена чушка",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "170108"
+      }
+    },
+    "spinach": {
+      "status": "w1",
+      "nameEn": "Spinach",
+      "nameBg": "Спанак",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "168462"
+      }
+    },
+    "lettuce": {
+      "status": "w1",
+      "nameEn": "Lettuce",
+      "nameBg": "Маруля",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169247"
+      }
+    },
+    "tomato": {
+      "status": "w1",
+      "nameEn": "Tomato",
+      "nameBg": "Домат",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "170457"
+      }
+    },
+    "cucumber": {
+      "status": "w1",
+      "nameEn": "Cucumber",
+      "nameBg": "Краставица",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "168409"
+      }
+    },
+    "onion": {
+      "status": "w1",
+      "nameEn": "Onion",
+      "nameBg": "Лук",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 200,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "170000"
+      }
+    },
+    "broccoli": {
+      "status": "w1",
+      "nameEn": "Broccoli",
+      "nameBg": "Броколи",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "170379"
+      }
+    },
+    "beetroot": {
+      "status": "w1",
+      "nameEn": "Beetroot (cooked)",
+      "nameBg": "Цвекло (варено)",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169146"
+      }
+    },
+    "mushrooms": {
+      "status": "w1",
+      "nameEn": "Mushrooms",
+      "nameBg": "Гъби",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169251"
+      }
+    },
+    "cabbage": {
+      "status": "w1",
+      "nameEn": "Cabbage",
+      "nameBg": "Зеле",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169975"
+      }
+    },
+    "carrot": {
+      "status": "w1",
+      "nameEn": "Carrot",
+      "nameBg": "Морков",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 20,
+      "maxG": 400,
+      "stepG": 10,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "170393"
+      }
+    },
+    "basil": {
+      "status": "w1",
+      "nameEn": "Basil",
+      "nameBg": "Босилек",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 5,
+      "maxG": 20,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "172232"
+      }
+    },
+    "garlic": {
+      "status": "w1",
+      "nameEn": "Garlic",
+      "nameBg": "Чесън",
+      "role": "veg",
+      "vegetarian": true,
+      "treat": false,
+      "group": "produce",
+      "minG": 5,
+      "maxG": 20,
+      "stepG": 5,
+      "unitG": null,
+      "unitEn": null,
+      "shopByCount": false,
+      "tags": [],
+      "food": {
+        "source": "usda",
+        "externalId": "169230"
+      }
+    }
+  }
+}

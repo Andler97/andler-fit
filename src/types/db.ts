@@ -1,3 +1,14 @@
+import type {
+  Diet,
+  FoodRole,
+  Localized,
+  PlanCategory,
+  PlanDay,
+  PlanTargets,
+  PlanValidation,
+  ShoppingGroup,
+} from '@/lib/meal-plan-core';
+
 export type UnitSystem = 'metric' | 'imperial';
 export type Sex = 'male' | 'female' | 'other';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
@@ -97,4 +108,70 @@ export interface FastingSettings {
   timezone: string;
   notify_start: boolean;
   notify_end: boolean;
+}
+
+// ---- Meal plans (0007). Plan JSON shapes live in src/lib/meal-plan-core.ts (shared with the edge function).
+
+/** Approved food list: the foods the agent swaps within, with scaling bounds and shopping info. */
+export interface MealPlanFoodRow {
+  food_id: string;
+  name_en: string;
+  name_bg: string | null;
+  role: FoodRole;
+  vegetarian: boolean;
+  is_treat: boolean;
+  shopping_group: ShoppingGroup;
+  min_g: number;
+  max_g: number;
+  step_g: number;
+  unit_g: number | null;
+  unit_en: string | null;
+  shop_by_count: boolean;
+  tags: string[];
+  created_at: string;
+}
+
+/** The owner's reference week for a category and diet (W1, …); clients see approved ones only. */
+export interface MealPlanBaselineRow {
+  id: string;
+  category: PlanCategory;
+  diet: Diet;
+  reference_kcal: number;
+  status: 'draft' | 'approved' | 'retired';
+  version: number;
+  name: Localized;
+  audience: string | null;
+  rules: string[];
+  days: PlanDay[];
+  created_at: string;
+  updated_at: string;
+}
+
+/** Quiz answers (written by the meal-plan function). Not health data: no allergies or conditions. */
+export interface MealPlanQuizRow {
+  user_id: string;
+  diet: Diet;
+  go_to_foods: string[];
+  disliked_foods: string[];
+  food_groups: Record<string, string>;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A user's personalised week (one active per user; written by the meal-plan function). */
+export interface UserMealPlanRow {
+  id: string;
+  user_id: string;
+  baseline_id: string;
+  category: PlanCategory;
+  diet: Diet;
+  targets: PlanTargets;
+  plan: { days: PlanDay[] };
+  source: 'agent' | 'fallback';
+  validation: PlanValidation;
+  /** What the agent changed and why, in English. */
+  notes: string[];
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
 }
