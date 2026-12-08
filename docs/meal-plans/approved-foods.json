@@ -1,6 +1,6 @@
 {
-  "_about": "DRAFT approved food list for meal plans (meal_plan_foods), waiting for the owner's approval. status: w1 = used in W1 (row in food-map.json), new = proposed swap (row below, inserted by the seed), pending = USDA lookup still to do. role drives swaps (same role only) and scaling (categories.md); minG/maxG/stepG bound and round scaled grams; unitG/unitEn name one piece; shopByCount makes the shopping list count pieces; group is the shopping-list section; tags feed the food rules and the quiz food groups (oily_fish, legume, whole_grain, nuts, dairy, eggs; vegetables and fruit come from the role).",
-  "status": "draft (2026-12-08)",
+  "_about": "Approved food list for meal plans (meal_plan_foods), approved by the owner on 2026-12-08 as drafted; seeded by build-approved-seed.mjs. status: w1 = used in W1 (row in food-map.json), new = proposed swap (row below, inserted by the seed), pending = USDA lookup still to do. role drives swaps (same role only) and scaling (categories.md); minG/maxG/stepG bound and round scaled grams; unitG/unitEn name one piece; shopByCount makes the shopping list count pieces; group is the shopping-list section; tags feed the food rules and the quiz food groups (oily_fish, legume, whole_grain, nuts, dairy, eggs; vegetables and fruit come from the role).",
+  "status": "approved (owner, 2026-12-08)",
   "foods": {
     "egg": {
       "status": "w1",
