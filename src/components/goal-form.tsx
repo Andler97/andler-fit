@@ -25,10 +25,11 @@ const BULKS: { rate: number; label: string }[] = [
   { rate: LEAN_BULK_RATE_KG_PER_WEEK, label: 'Lean bulk' },
   { rate: DIRTY_BULK_RATE_KG_PER_WEEK, label: 'Dirty bulk' },
 ];
-const SEXES: { key: Sex; label: string }[] = [
+/** Male or Female only (owner, 2026-12-18: no "Other"). */
+type FormSex = Exclude<Sex, 'other'>;
+const SEXES: { key: FormSex; label: string }[] = [
   { key: 'male', label: 'Male' },
   { key: 'female', label: 'Female' },
-  { key: 'other', label: 'Other' },
 ];
 const ACTIVITIES: { key: ActivityLevel; label: string }[] = [
   { key: 'sedentary', label: 'Sedentary' },
@@ -52,7 +53,9 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
   useEffect(() => () => previewSex(undefined), [previewSex]);
   const [goalType, setGoalType] = useState<GoalType>('lose_weight');
   const [bulkRate, setBulkRate] = useState(LEAN_BULK_RATE_KG_PER_WEEK);
-  const [sex, setSex] = useState<Sex>('male');
+  // Onboarding starts on Male, like the theme. Edit starts empty until the profile loads: a profile saved with
+  // "other" (no longer offered) keeps both pills off, so Save asks for one instead of guessing.
+  const [sex, setSex] = useState<FormSex | null>(mode === 'onboarding' ? 'male' : null);
   const [activity, setActivity] = useState<ActivityLevel>('moderate');
   const [age, setAge] = useState('30');
   const [height, setHeight] = useState('175');
@@ -74,7 +77,7 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
           const lean = goalCategory({ goal_type: 'gain_muscle', rate_kg_per_week: draft.rateKgPerWeek }) === 'lean_bulk';
           setBulkRate(lean ? LEAN_BULK_RATE_KG_PER_WEEK : DIRTY_BULK_RATE_KG_PER_WEEK);
         }
-        if (draft.sex) setSex(draft.sex);
+        if (draft.sex === 'male' || draft.sex === 'female') setSex(draft.sex);
         if (draft.activity) setActivity(draft.activity);
         if (draft.age != null) setAge(String(draft.age));
         if (draft.heightCm != null) setHeight(String(draft.heightCm));
@@ -98,6 +101,10 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
     const heightN = parseFloat(height);
     const weightN = parseFloat(weight);
     const targetN = targetWeight.trim() ? parseFloat(targetWeight) : null;
+    if (!sex) {
+      Alert.alert('Missing info', 'Please pick Male or Female.');
+      return;
+    }
     if (!ageN || !heightN || !weightN || (targetN != null && !targetN)) {
       Alert.alert('Missing info', 'Please fill age, height and weight with numbers.');
       return;

@@ -25,7 +25,7 @@ export function bmr(params: { sex: Sex; weightKg: number; heightCm: number; age:
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
   if (sex === 'male') return base + 5;
   if (sex === 'female') return base - 161;
-  return base - 78; // 'other': midpoint of the two offsets
+  return base - 78; // 'other' (no longer offered, still allowed by the database): midpoint of the two offsets
 }
 
 export function tdee(bmrValue: number, activity: ActivityLevel): number {

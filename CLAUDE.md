@@ -65,8 +65,9 @@ food-logging layout; the board's "Nutritional information" panel was explicitly 
   `#1C1C1E`, border `#2C2C2E`, text `#FAFAFA`, muted `#8E8E93`, primary/accent `#FF453A`, primaryDark `#D7263D`).
   Female: pink and white, a light theme (bg `#FFF4F8`, card `#FFFFFF`, border `#F6D9E6`, text `#2A1520`, muted
   `#8A6676`, primary `#D6006F` for text, primaryDark `#C2005F` for fills, accent `#FF1B8D` = Andler Riders' neon pink
-  for graphics, danger `#DC0F49`). **Decided (owner, 2026-12-18): "Other" and an unknown sex get the male theme**
-  (so do sign-in and the start of onboarding). The goal form's Male/Female pills preview the theme live.
+  for graphics, danger `#DC0F49`). **Decided (owner, 2026-12-18): sex is Male or Female only, no "Other".** Until
+  it's known (sign-in, the start of onboarding) the app uses the male theme. The goal form's Male/Female pills
+  preview the theme live.
 - **Trackers animate when they move**, differently per theme: yellow metal-scraping sparks (male), bubbles (female).
   Progress bars, rings and the fasting dial glide to new values (0.9 s) and throw particles off their moving tip.
 - **Two mascots that guide and encourage**: a buffed chibi biker in all black, always in a black helmet and black
@@ -125,6 +126,9 @@ export + delete as a P1 chore before any public launch.
 - The black biker on the black theme relies on its gray outline and the red floor glow; it's low-key by design (all
   black was asked for). Check it on the iPhone before tuning `mascotPalettes.biker`.
 - The launch screen is black for everyone (app.json), so women see black, then pink once the profile loads.
+- The database still allows sex `'other'` (0001's check, the `Sex` type, a BMR midpoint in `nutrition.ts`), but
+  the form offers only Male and Female: edit goal shows an `'other'` profile with neither pill on and asks for one
+  on Save. Dropping it from the check is a migration that fails while any row holds it; not done (owner's call).
 - The tabs have no icons (a placeholder triangle shows), as before 2026-12-18.
 - Use the kit's `Toggle`, not RN's `Switch` (owner, 2026-11-21: white knob, "ON" inside the red track). `Switch`
   can't show a label, and on web it paints its own teal thumb.

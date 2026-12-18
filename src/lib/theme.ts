@@ -206,8 +206,9 @@ export const mascotPalettes: Record<Mascot, MascotPalette> = {
 };
 
 /**
- * The theme for a profile's sex. "Other" gets the male (dark red) theme (owner, 2026-12-18), and so does a
- * profile whose sex isn't known yet (sign-in, the start of onboarding).
+ * The theme for a profile's sex: pink for female, the male (dark red) theme otherwise. Sex is Male or Female only
+ * (owner, 2026-12-18: no "Other"); a profile whose sex isn't known yet (sign-in, the start of onboarding) gets the
+ * male theme, and so would an old row saved as 'other'.
  */
 export function themeNameFor(sex: string | null | undefined): ThemeName {
   return sex === 'female' ? 'female' : 'male';
