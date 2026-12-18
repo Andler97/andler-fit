@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Card, Ionicons, ProgressBar, Screen, SectionTitle, Sheet, type IconName } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
@@ -33,7 +33,8 @@ import {
   type PlanMeal,
 } from '@/lib/meal-plan-core';
 import type { UserMealPlanRow } from '@/types/db';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -41,6 +42,8 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let popupShown = false;
 
 export default function MealPlans() {
+  const { colors } = useTheme();
+  const st = useStyles();
   const router = useRouter();
   const { session, profile } = useAuth();
   const uid = session?.user.id;
@@ -301,6 +304,8 @@ function PlanView({
   onShop: () => void;
   onAbout: () => void;
 }) {
+  const { colors } = useTheme();
+  const st = useStyles();
   const { book } = foods;
   // Per plan, day and meal, for this visit: the diary itself is where entries are checked and deleted.
   const [logs, setLogs] = useState<Record<string, LogState>>({});
@@ -447,6 +452,8 @@ function LogButton({
   label: string;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const st = useStyles();
   const logged = state === 'logged';
   const busy = state === 'logging';
   return (
@@ -479,6 +486,8 @@ function DayTotals({
   totals: { kcal: number; protein: number; carbs: number; fat: number };
   targets: UserMealPlanRow['targets'];
 }) {
+  const { colors } = useTheme();
+  const st = useStyles();
   const macros = [
     { label: 'Protein', value: totals.protein, target: targets.protein_g, color: colors.protein },
     { label: 'Carbs', value: totals.carbs, target: targets.carbs_g, color: colors.carbs },
@@ -516,6 +525,8 @@ function Notice({
   message: string;
   action?: { title: string; onPress: () => void; variant?: 'primary' | 'secondary' };
 }) {
+  const { colors } = useTheme();
+  const st = useStyles();
   return (
     <Card style={{ marginTop: space.lg, alignItems: 'center', paddingVertical: space.xl }}>
       <Ionicons name={icon} size={40} color={colors.muted} />
@@ -530,7 +541,7 @@ function Notice({
   );
 }
 
-const st = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   h1: { fontSize: 28, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 15, color: colors.muted, marginTop: 2 },
   note: { fontSize: 13, color: colors.muted, marginTop: space.sm },
@@ -557,4 +568,4 @@ const st = StyleSheet.create({
   logText: { fontSize: 15, fontWeight: '700', color: colors.primary },
   link: { alignSelf: 'center', marginTop: space.lg, padding: space.xs },
   linkText: { fontSize: 14, color: colors.muted, textDecorationLine: 'underline' },
-});
+}));

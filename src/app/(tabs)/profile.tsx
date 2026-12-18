@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Card, Screen } from '@/components/kit';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import type { Goal } from '@/types/db';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles } from '@/providers/theme';
 
 export default function Profile() {
+  const s = useStyles();
   const { session, profile, signOut } = useAuth();
   const router = useRouter();
   const [goal, setGoal] = useState<Goal | null>(null);
@@ -53,15 +55,20 @@ export default function Profile() {
           <Text> </Text>
           <Button title="Edit goal" variant="secondary" onPress={() => router.push('/edit-goal')} />
         </Card>
+        {__DEV__ ? (
+          <View style={{ marginBottom: space.md }}>
+            <Button title="Design preview (dev)" variant="secondary" onPress={() => router.push('/design-preview')} />
+          </View>
+        ) : null}
         <Button title="Sign out" variant="danger" onPress={signOut} />
       </ScrollView>
     </Screen>
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   h1: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: space.md },
   label: { fontSize: 13, color: colors.muted },
   value: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 4 },
   sub: { fontSize: 14, color: colors.muted, marginTop: 6 },
-});
+}));

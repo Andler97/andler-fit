@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   Alert,
-  Animated,
+  Animated as RNAnimated,
   Modal,
   Platform,
   Pressable,
@@ -13,17 +13,29 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Animated, {
+  Easing,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { MOVE_MS, Particles } from '@/components/fx/particles';
 import { MONTHS, dayTitle, todayLocalISO } from '@/lib/dates';
-import { colors, radius, space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export { Ionicons };
 
 export function Screen({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const s = useStyles();
   return (
-    <SafeAreaView style={[styles.screen, style]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[s.screen, style]} edges={['top', 'left', 'right']}>
       {children}
     </SafeAreaView>
   );
@@ -44,15 +56,17 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
 }) {
-  // Red fills under white text use primaryDark: white on primary is only 3.4:1 (owner, 2026-11-21).
+  const { colors } = useTheme();
+  const s = useStyles();
+  // Red/pink fills under white text use primaryDark: white on primary is under 4.5:1 (owner, 2026-11-21).
   const bg =
     variant === 'primary' || variant === 'danger'
       ? colors.primaryDark
       : variant === 'dark'
-          ? colors.black
-          : variant === 'light'
-            ? colors.white
-            : colors.card;
+        ? colors.black
+        : variant === 'light'
+          ? colors.white
+          : colors.card;
   const fg = variant === 'secondary' ? colors.text : variant === 'light' ? colors.black : colors.white;
   const isDisabled = disabled || loading;
   return (
@@ -60,26 +74,29 @@ export function Button({
       onPress={onPress}
       disabled={isDisabled}
       style={({ pressed }) => [
-        styles.btn,
+        s.btn,
         { backgroundColor: bg, opacity: isDisabled ? 0.6 : pressed ? 0.85 : 1 },
         variant === 'secondary' ? { borderWidth: 1, borderColor: colors.border } : null,
       ]}
     >
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={[styles.btnText, { color: fg }]}>{title}</Text>}
+      {loading ? <ActivityIndicator color={fg} /> : <Text style={[s.btnText, { color: fg }]}>{title}</Text>}
     </Pressable>
   );
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  const s = useStyles();
+  return <View style={[s.card, style]}>{children}</View>;
 }
 
 export function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <Pressable
       onPress={onPress}
       style={[
-        styles.pill,
+        s.pill,
         {
           backgroundColor: active ? colors.primaryDark : colors.card,
           borderColor: active ? colors.primaryDark : colors.border,
@@ -95,8 +112,8 @@ const TOGGLE = { width: 56, height: 30, pad: 2 };
 const THUMB = TOGGLE.height - TOGGLE.pad * 2;
 
 /**
- * On/off switch: white knob, red track with "ON" when on, gray when off. Replaces RN's Switch, which can't show
- * a label and draws its own thumb colors on web.
+ * On/off switch: white knob, red/pink track with "ON" when on, gray when off. Replaces RN's Switch, which can't
+ * show a label and draws its own thumb colors on web.
  */
 export function Toggle({
   value,
@@ -110,11 +127,15 @@ export function Toggle({
   label: string;
   disabled?: boolean;
 }) {
-  const [pos] = useState(() => new Animated.Value(value ? 1 : 0));
+  const theme = useTheme();
+  const s = useStyles();
+  const [pos] = useState(() => new RNAnimated.Value(value ? 1 : 0));
   useEffect(() => {
-    Animated.timing(pos, { toValue: value ? 1 : 0, duration: 160, useNativeDriver: Platform.OS !== 'web' }).start();
+    RNAnimated.timing(pos, { toValue: value ? 1 : 0, duration: 160, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [value, pos]);
   const translateX = pos.interpolate({ inputRange: [0, 1], outputRange: [0, TOGGLE.width - THUMB - TOGGLE.pad * 2] });
+  // Off: the dark theme's gray, or the light theme's mauve (a white knob on a pale pink track would vanish).
+  const off = theme.dark ? theme.colors.border : theme.colors.muted;
   return (
     <Pressable
       onPress={() => onValueChange(!value)}
@@ -124,20 +145,17 @@ export function Toggle({
       accessibilityLabel={label}
       accessibilityState={{ checked: value, disabled }}
       aria-checked={value} // RN-web reads this one, not accessibilityState.checked
-      style={[
-        styles.toggle,
-        { backgroundColor: value ? colors.primaryDark : colors.border, opacity: disabled ? 0.5 : 1 },
-      ]}
+      style={[s.toggle, { backgroundColor: value ? theme.colors.primaryDark : off, opacity: disabled ? 0.5 : 1 }]}
     >
-      {value ? <Text style={styles.toggleText}>ON</Text> : null}
-      <Animated.View style={[styles.toggleThumb, { transform: [{ translateX }] }]} />
+      {value ? <Text style={s.toggleText}>ON</Text> : null}
+      <RNAnimated.View style={[s.toggleThumb, { transform: [{ translateX }] }]} />
     </Pressable>
   );
 }
 
 /**
- * Round icon button. `card` sits on the page background, `light` on a card, `filled` is red (primaryDark, so
- * its white icon has contrast), `plain` is a bare icon.
+ * Round icon button. `card` sits on the page background, `light` on a card, `filled` is red/pink (primaryDark,
+ * so its white icon has contrast), `plain` is a bare icon.
  */
 export function IconButton({
   icon,
@@ -157,6 +175,8 @@ export function IconButton({
   /** Icon color override. */
   color?: string;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const bg =
     variant === 'filled'
       ? colors.primaryDark
@@ -174,7 +194,7 @@ export function IconButton({
       accessibilityLabel={label}
       hitSlop={6}
       style={({ pressed }) => [
-        styles.iconBtn,
+        s.iconBtn,
         { width: size, height: size, backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
       ]}
     >
@@ -184,24 +204,54 @@ export function IconButton({
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text style={styles.section}>{children}</Text>;
+  const s = useStyles();
+  return <Text style={s.section}>{children}</Text>;
 }
 
-export function ProgressBar({ progress, color = colors.primary }: { progress: number; color?: string }) {
-  const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+/**
+ * A number that glides to `target` (0..1 for trackers) whenever it changes, starting from 0 on mount, so bars,
+ * rings and gauges fill up when they appear. Jumps straight there when the OS asks for reduced motion.
+ */
+export function useTween(target: number, duration = MOVE_MS): SharedValue<number> {
+  const value = useSharedValue(0);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    value.set(reduce ? target : withTiming(target, { duration, easing: Easing.out(Easing.cubic) }));
+  }, [target, reduce, duration, value]);
+  return value;
+}
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
+const BAR_H = 6;
+
+/** Progress bar (0..1) that slides to new values, throwing the theme's sparks or bubbles off its tip. */
+export function ProgressBar({ progress, color }: { progress: number; color?: string }) {
+  const theme = useTheme();
+  const s = useStyles();
+  const p = clamp01(progress);
+  const value = useTween(p);
+  const [width, setWidth] = useState(0);
+  const fill = useAnimatedStyle(() => ({ width: `${value.value * 100}%` }));
   return (
-    <View style={styles.barTrack}>
-      <View style={[styles.barFill, { width: `${p * 100}%`, backgroundColor: color }]} />
+    <View style={s.barWrap} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={s.barTrack}>
+        <Animated.View style={[s.barFill, { backgroundColor: color ?? theme.colors.accent }, fill]} />
+      </View>
+      {width > 0 ? (
+        <Particles fx={theme.fx} progress={value} path={{ type: 'bar', width, y: BAR_H / 2 }} moving={p} />
+      ) : null}
     </View>
   );
 }
 
-/** Circular progress (0..1) with content centered inside. */
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/** Circular progress (0..1) with content centered inside; sweeps to new values with the theme's particles. */
 export function Ring({
   size,
   stroke = 8,
   progress,
-  color = colors.primary,
+  color,
   children,
 }: {
   size: number;
@@ -210,30 +260,41 @@ export function Ring({
   color?: string;
   children?: ReactNode;
 }) {
+  const theme = useTheme();
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  const p = clamp01(progress);
   const mid = size / 2;
+  const value = useTween(p);
+  // Hidden at 0: a round cap would otherwise draw a dot.
+  const arc = useAnimatedProps(() => ({
+    strokeDashoffset: c * (1 - value.value),
+    strokeOpacity: value.value > 0.002 ? 1 : 0,
+  }));
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        <Circle cx={mid} cy={mid} r={r} stroke={colors.border} strokeWidth={stroke} fill="none" />
-        {p > 0 ? (
-          <Circle
-            cx={mid}
-            cy={mid}
-            r={r}
-            stroke={color}
-            strokeWidth={stroke}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={`${c} ${c}`}
-            strokeDashoffset={c * (1 - p)}
-            transform={`rotate(-90 ${mid} ${mid})`}
-          />
-        ) : null}
+        <Circle cx={mid} cy={mid} r={r} stroke={theme.colors.border} strokeWidth={stroke} fill="none" />
+        <AnimatedCircle
+          cx={mid}
+          cy={mid}
+          r={r}
+          stroke={color ?? theme.colors.accent}
+          strokeWidth={stroke}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${c} ${c}`}
+          transform={`rotate(-90 ${mid} ${mid})`}
+          animatedProps={arc}
+        />
       </Svg>
       {children}
+      <Particles
+        fx={theme.fx}
+        progress={value}
+        path={{ type: 'arc', cx: mid, cy: mid, r, start: -90, sweep: 360 }}
+        moving={p}
+      />
     </View>
   );
 }
@@ -254,14 +315,16 @@ export function SelectSheet({
   onSelect: (key: string) => void;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetRoot}>
+      <View style={s.sheetRoot}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
+        <View style={[s.sheet, { paddingBottom: insets.bottom + space.md }]}>
+          <View style={s.sheetHeader}>
+            <Text style={s.sheetTitle}>{title}</Text>
             <IconButton icon="close" variant="plain" label="Close" onPress={onClose} />
           </View>
           <ScrollView style={{ maxHeight: 440 }}>
@@ -274,11 +337,11 @@ export function SelectSheet({
                     onSelect(o.key);
                     onClose();
                   }}
-                  style={[styles.option, active && { backgroundColor: colors.border }]}
+                  style={[s.option, active && { backgroundColor: colors.border }]}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: active }}
                 >
-                  <Text style={styles.optionText}>{o.label}</Text>
+                  <Text style={s.optionText}>{o.label}</Text>
                   <Ionicons
                     name={active ? 'radio-button-on' : 'radio-button-off'}
                     size={22}
@@ -306,14 +369,15 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetRoot}>
+      <View style={s.sheetRoot}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
+        <View style={[s.sheet, { paddingBottom: insets.bottom + space.md }]}>
+          <View style={s.sheetHeader}>
+            <Text style={s.sheetTitle}>{title}</Text>
             <IconButton icon="close" variant="plain" label="Close" onPress={onClose} />
           </View>
           <View style={{ paddingHorizontal: space.sm }}>{children}</View>
@@ -342,6 +406,8 @@ export function DatePickerSheet({
   onSelect: (iso: string) => void;
   onClose: () => void;
 }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(value.slice(0, 7)); // 'YYYY-MM'
   const [y, m] = month.split('-').map(Number);
@@ -356,14 +422,14 @@ export function DatePickerSheet({
   const shift = (n: number) => setMonth(todayLocalISO(new Date(y, m - 1 + n, 1)).slice(0, 7));
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetRoot}>
+      <View style={s.sheetRoot}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>Go to date</Text>
+        <View style={[s.sheet, { paddingBottom: insets.bottom + space.md }]}>
+          <View style={s.sheetHeader}>
+            <Text style={s.sheetTitle}>Go to date</Text>
             <IconButton icon="close" variant="plain" label="Close" onPress={onClose} />
           </View>
-          <View style={styles.calNav}>
+          <View style={s.calNav}>
             <IconButton
               icon="chevron-back"
               variant="plain"
@@ -371,7 +437,7 @@ export function DatePickerSheet({
               onPress={() => shift(-1)}
               disabled={month <= min.slice(0, 7)}
             />
-            <Text style={styles.calMonth}>
+            <Text style={s.calMonth}>
               {MONTHS[m - 1]} {y}
             </Text>
             <IconButton
@@ -382,18 +448,18 @@ export function DatePickerSheet({
               disabled={month >= max.slice(0, 7)}
             />
           </View>
-          <View style={styles.calGrid}>
+          <View style={s.calGrid}>
             {WEEKDAY_INITIALS.map((d, i) => (
-              <Text key={`w${i}`} style={[styles.calCell, styles.calWeekday]}>
+              <Text key={`w${i}`} style={[s.calCell, s.calWeekday]}>
                 {d}
               </Text>
             ))}
             {cells.map((iso, i) => {
-              if (!iso) return <View key={`e${i}`} style={styles.calCell} />;
+              if (!iso) return <View key={`e${i}`} style={s.calCell} />;
               const disabled = iso < min || iso > max;
               const selected = iso === value;
               return (
-                <View key={iso} style={styles.calCell}>
+                <View key={iso} style={s.calCell}>
                   <Pressable
                     disabled={disabled}
                     onPress={() => {
@@ -404,14 +470,14 @@ export function DatePickerSheet({
                     accessibilityLabel={dayTitle(iso, today)}
                     accessibilityState={{ selected, disabled }}
                     style={[
-                      styles.calDay,
+                      s.calDay,
                       selected && { backgroundColor: colors.primaryDark },
                       iso === today && !selected && { borderWidth: 1, borderColor: colors.primary },
                     ]}
                   >
                     <Text
                       style={[
-                        styles.calDayText,
+                        s.calDayText,
                         selected && { color: colors.white, fontWeight: '700' },
                         disabled && { color: colors.muted, opacity: 0.45 },
                       ]}
@@ -448,7 +514,7 @@ export function confirmAsync(title: string, message: string, confirmText = 'Dele
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, cardShadow }) => ({
   iconBtn: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   toggle: {
     width: TOGGLE.width,
@@ -467,8 +533,9 @@ const styles = StyleSheet.create({
   },
   toggleThumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: colors.white },
   section: { fontSize: 13, fontWeight: '700', letterSpacing: 1.2, color: colors.muted, textTransform: 'uppercase', marginTop: space.lg, marginBottom: space.sm },
-  barTrack: { height: 6, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
-  barFill: { height: 6, borderRadius: radius.pill },
+  barWrap: { height: BAR_H, justifyContent: 'center' },
+  barTrack: { height: BAR_H, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
+  barFill: { height: BAR_H, borderRadius: radius.pill },
   sheetRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   // Sheets sit one step above the page (like iOS's elevated dark surfaces) so their edge shows on the overlay.
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: space.md, paddingTop: space.sm },
@@ -486,6 +553,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg },
   btn: { height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   btnText: { fontSize: 16, fontWeight: '700' },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, padding: space.md, borderWidth: 1, borderColor: colors.border },
+  // Light theme: white cards lift off the blush page with a faint pink shadow; dark cards need none.
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: space.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...(cardShadow ? { boxShadow: cardShadow } : null),
+  },
   pill: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, marginRight: 8, marginBottom: 8 },
-});
+}));

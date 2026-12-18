@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, IconButton, Ionicons, Screen, SectionTitle } from '@/components/kit';
 import { useAuth } from '@/providers/auth';
@@ -15,12 +15,15 @@ import {
   type ShoppingLine,
 } from '@/lib/meal-plans';
 import { planFoodIds } from '@/lib/meal-plan-core';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 type Groups = { key: string; title: string; lines: ShoppingLine[] }[];
 
 /** The week's shopping list for the active meal plan; ticks are kept on this device. */
 export default function ShoppingList() {
+  const { colors } = useTheme();
+  const st = useStyles();
   const router = useRouter();
   const { session } = useAuth();
   const uid = session?.user.id;
@@ -146,7 +149,7 @@ export default function ShoppingList() {
   );
 }
 
-const st = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
   title: { fontSize: 18, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
@@ -160,4 +163,4 @@ const st = StyleSheet.create({
   done: { color: colors.muted, textDecorationLine: 'line-through' },
   link: { alignSelf: 'center', marginTop: space.lg, padding: space.xs },
   linkText: { fontSize: 14, color: colors.muted, textDecorationLine: 'underline' },
-});
+}));

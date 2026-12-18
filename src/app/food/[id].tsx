@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, IconButton, Ionicons, Ring, Screen, SelectSheet } from '@/components/kit';
@@ -23,11 +23,14 @@ import {
   type PortionOption,
 } from '@/lib/food';
 import type { MealType } from '@/types/db';
-import { colors, radius, space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 const MEAL_OPTIONS = MEALS.map((m) => ({ key: m.key, label: m.label }));
 
 export default function FoodDetail() {
+  const { colors } = useTheme();
+  const st = useStyles();
   const params = useLocalSearchParams<{ id: string; meal?: string; date?: string }>();
   const id = String(params.id ?? '');
   // The diary day being viewed (from add-food / scan); Track logs to it.
@@ -244,6 +247,7 @@ export default function FoodDetail() {
 }
 
 function MacroRing({ label, pct, grams, color }: { label: string; pct: number; grams: number; color: string }) {
+  const st = useStyles();
   return (
     <View style={st.ringCol} accessibilityLabel={`${label}: ${fmtNum(grams)} grams, ${pct}% of calories`}>
       <Ring size={76} stroke={7} progress={pct / 100} color={color}>
@@ -255,7 +259,7 @@ function MacroRing({ label, pct, grams, color }: { label: string; pct: number; g
   );
 }
 
-const st = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
   error: { color: colors.danger, marginTop: space.lg },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.md },
@@ -286,4 +290,4 @@ const st = StyleSheet.create({
   pct: { fontSize: 16, fontWeight: '700', color: colors.text },
   ringLabel: { fontSize: 14, color: colors.text, marginTop: space.sm },
   ringGrams: { fontSize: 14, color: colors.muted, marginTop: 2 },
-});
+}));

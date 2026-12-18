@@ -4,7 +4,6 @@ import {
   Alert,
   Pressable,
   SectionList,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -28,7 +27,8 @@ import {
   type FoodItem,
   type MyFood,
 } from '@/lib/food';
-import { colors, radius, space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 // Typing searches our own database (foods found before, generic ones first) after a short pause: no outside
 // API, so no rate limit (owner, 2026-11-21). USDA / Open Food Facts run only when Search is pressed: OFF allows
@@ -60,6 +60,8 @@ function mergeResults(local: FoodItem[], remote: FoodItem[]): FoodItem[] {
 }
 
 export default function AddFood() {
+  const { colors } = useTheme();
+  const st = useStyles();
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = isMealType(params.meal) ? params.meal : mealForNow();
   // The diary day being viewed; entries are logged to it, not necessarily today.
@@ -298,6 +300,8 @@ function FoodRowView({
   onOpen: () => void;
   onAdd: () => void;
 }) {
+  const { colors } = useTheme();
+  const st = useStyles();
   const { option, quantity } = defaultPortion(item);
   // Grams-only foods have no default amount; show their energy per 100 g instead of "0 kcal".
   const kcal = macrosFor(item, quantity > 0 ? gramsFor(option, quantity) : 100).kcal;
@@ -327,7 +331,7 @@ function FoodRowView({
   );
 }
 
-const st = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
   title: { fontSize: 18, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
@@ -363,4 +367,4 @@ const st = StyleSheet.create({
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   rowKcal: { fontSize: 14, color: colors.text },
   rowSub: { fontSize: 13, color: colors.muted, marginTop: 2 },
-});
+}));

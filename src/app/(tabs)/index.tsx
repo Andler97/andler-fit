@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
@@ -13,16 +13,21 @@ import {
   SectionTitle,
   confirmAsync,
 } from '@/components/kit';
+import { CoachLines } from '@/components/coach';
 import { useAuth } from '@/providers/auth';
+import { todayLines } from '@/lib/coach';
 import { addDays, dayLabel, dayPhrase, dayTitle, todayLocalISO } from '@/lib/dates';
 import { MEALS, deleteEntry, diaryRange, loadDay, mealRange, sumEntries } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import { fmtNum } from '@/lib/food';
 import { goalCategory, type PlanCategory } from '@/lib/meal-plan-core';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 export default function Today() {
+  const { colors } = useTheme();
+  const st = useStyles();
   const { session, profile } = useAuth();
   const router = useRouter();
   const uid = session?.user.id;
@@ -170,6 +175,20 @@ export default function Today() {
           </View>
         </Card>
 
+        {day === today && loaded?.day === day ? (
+          <CoachLines
+            style={{ marginTop: space.md }}
+            lines={todayLines({
+              kcal: totals.kcal,
+              target,
+              protein: totals.protein,
+              proteinTarget: goal?.protein_g ?? null,
+              entries: entries.length,
+              hour: new Date().getHours(),
+            })}
+          />
+        ) : null}
+
         <SectionTitle>Meals</SectionTitle>
         {MEALS.map((m) => (
           <MealCard
@@ -193,6 +212,7 @@ export default function Today() {
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
+  const st = useStyles();
   return (
     <View style={st.stat}>
       <Text style={st.statLabel}>{label}</Text>
@@ -212,6 +232,7 @@ function MacroBar({
   target?: number | null;
   color: string;
 }) {
+  const st = useStyles();
   return (
     <View style={st.macro}>
       <Text style={st.macroLabel}>{label}</Text>
@@ -248,6 +269,7 @@ function MealCard({
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
   swipes: RefObject<SwipeTracker>;
 }) {
+  const st = useStyles();
   const kcal = Math.round(sumEntries(entries).kcal);
   const range = dailyKcal ? mealRange(dailyKcal, meal, category) : null;
   // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; swipe an entry left
@@ -304,6 +326,8 @@ function EntryRow({
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
   swipes: RefObject<SwipeTracker>;
 }) {
+  const { colors } = useTheme();
+  const st = useStyles();
   const swipe = useRef<SwipeableMethods | null>(null);
   const mark = () => {
     swipes.current.at = Date.now();
@@ -368,7 +392,7 @@ function EntryRow({
 
 const DELETE_WIDTH = 88;
 
-const st = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   dayNav: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -416,4 +440,4 @@ const st = StyleSheet.create({
   entryName: { fontSize: 15, fontWeight: '600', color: colors.text },
   entrySub: { fontSize: 13, color: colors.muted, marginTop: 2 },
   entryKcal: { fontSize: 14, fontWeight: '700', color: colors.text },
-});
+}));

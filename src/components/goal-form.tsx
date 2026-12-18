@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { CoachLines } from '@/components/coach';
 import { Button, Pill, Screen } from '@/components/kit';
+import { goalLines } from '@/lib/coach';
 import { loadGoalContext, saveGoal } from '@/lib/goals';
 import { KCAL_PER_KG } from '@/lib/nutrition';
 import {
@@ -10,7 +12,8 @@ import {
 } from '@/lib/meal-plan-core';
 import { useAuth } from '@/providers/auth';
 import type { ActivityLevel, GoalType, Sex } from '@/types/db';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles, useTheme, useThemePreview } from '@/providers/theme';
 
 const GOALS: { key: GoalType; label: string }[] = [
   { key: 'lose_weight', label: 'Lose weight' },
@@ -41,7 +44,12 @@ const ACTIVITIES: { key: ActivityLevel; label: string }[] = [
  * weigh-in, and calls `onDone` after saving.
  */
 export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone?: () => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { session, profile, refreshProfile } = useAuth();
+  // Tapping Male/Female shows that theme right away; leaving the form (saved or not) goes back to the profile's.
+  const previewSex = useThemePreview();
+  useEffect(() => () => previewSex(undefined), [previewSex]);
   const [goalType, setGoalType] = useState<GoalType>('lose_weight');
   const [bulkRate, setBulkRate] = useState(LEAN_BULK_RATE_KG_PER_WEEK);
   const [sex, setSex] = useState<Sex>('male');
@@ -131,6 +139,7 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
     <Screen>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: space.lg }}>
         <Text style={s.h1}>{mode === 'edit' ? 'Edit goal' : 'Set your goal'}</Text>
+        <CoachLines style={{ marginBottom: space.md }} lines={goalLines(mode)} />
 
         <Text style={s.label}>Goal</Text>
         <View style={s.row}>
@@ -156,7 +165,15 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
         <Text style={s.label}>Sex</Text>
         <View style={s.row}>
           {SEXES.map((x) => (
-            <Pill key={x.key} label={x.label} active={sex === x.key} onPress={() => setSex(x.key)} />
+            <Pill
+              key={x.key}
+              label={x.label}
+              active={sex === x.key}
+              onPress={() => {
+                setSex(x.key);
+                previewSex(x.key);
+              }}
+            />
           ))}
         </View>
 
@@ -188,6 +205,8 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   return (
     <View style={{ width: '48%', marginBottom: space.md }}>
       <Text style={s.label}>{label}</Text>
@@ -202,11 +221,11 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   h1: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: space.lg },
   label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: 8, marginTop: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap' },
   hint: { fontSize: 13, color: colors.muted, marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: space.md },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.card },
-});
+}));

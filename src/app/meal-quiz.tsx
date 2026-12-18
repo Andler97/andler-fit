@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, IconButton, Ionicons, Pill, ProgressBar, Screen, SectionTitle } from '@/components/kit';
@@ -26,7 +26,8 @@ import {
   type Frequency,
   type PlanCategory,
 } from '@/lib/meal-plan-core';
-import { colors, radius, space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 type Step = 'diet' | 'likes' | 'dislikes' | 'groups' | 'disclaimer';
 type Result = { title: string; message: string; retry: boolean };
@@ -47,6 +48,8 @@ interface Loaded {
 
 /** The meal-plan quiz (owner, 2026-12-08): diet, liked and disliked foods, how often food groups are eaten. */
 export default function MealQuiz() {
+  const { colors } = useTheme();
+  const st = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
@@ -367,7 +370,7 @@ function resultFor(answer: Exclude<MealPlanAnswer, { status: 'ok' }>, diet: Diet
   return { title: "We couldn't make your plan", message: 'Please try again.', retry: true };
 }
 
-const st = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.md },
   title: { fontSize: 18, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
@@ -390,4 +393,4 @@ const st = StyleSheet.create({
   optionLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   footer: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
-});
+}));

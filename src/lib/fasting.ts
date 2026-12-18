@@ -59,3 +59,46 @@ export function fastingTimes(start: Clock, eatingMinutes: number): FastingTimes 
     ketosis: fasting > KETOSIS_AFTER_MINUTES ? clockAt(end + KETOSIS_AFTER_MINUTES) : null,
   };
 }
+
+export type FastingPhase = {
+  phase: 'eating' | 'fasting';
+  /** Minutes since the current phase started. */
+  elapsedMinutes: number;
+  /** Minutes until it ends. */
+  remainingMinutes: number;
+  /** Length of a whole fast (the day minus the eating window). */
+  fastingMinutes: number;
+  /** When the current phase ends. */
+  endsAt: Clock;
+};
+
+/** Where `now` falls in the daily cycle: inside the eating window, or how far into today's fast. */
+export function fastingNow(start: Clock, eatingMinutes: number, now: Date = new Date()): FastingPhase {
+  const eating = Math.max(0, Math.min(DAY_MINUTES, Math.round(eatingMinutes)));
+  const open = start.hour * 60 + start.minute;
+  const minute = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const sinceOpen = (((minute - open) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  const fasting = DAY_MINUTES - eating;
+  if (sinceOpen < eating) {
+    return {
+      phase: 'eating',
+      elapsedMinutes: sinceOpen,
+      remainingMinutes: eating - sinceOpen,
+      fastingMinutes: fasting,
+      endsAt: clockAt(open + eating),
+    };
+  }
+  return {
+    phase: 'fasting',
+    elapsedMinutes: sinceOpen - eating,
+    remainingMinutes: DAY_MINUTES - sinceOpen,
+    fastingMinutes: fasting,
+    endsAt: clockAt(open),
+  };
+}
+
+/** "13:42": hours and minutes, for the gauge readout. */
+export function fmtHM(minutes: number): string {
+  const m = Math.max(0, Math.floor(minutes));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}

@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Card, Ionicons, Pill, Screen, Toggle, type IconName } from '@/components/kit';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
-import { fastingTimes, fmtClock, fmtDuration, parseHHMM } from '@/lib/fasting';
+import { CoachLines } from '@/components/coach';
+import { Speedometer } from '@/components/speedometer';
+import { fastingLines } from '@/lib/coach';
+import {
+  KETOSIS_AFTER_MINUTES,
+  fastingNow,
+  fastingTimes,
+  fmtClock,
+  fmtDuration,
+  fmtHM,
+  parseHHMM,
+  type FastingPhase,
+} from '@/lib/fasting';
 import { scheduleFastingNotifications, type ScheduleResult } from '@/lib/notifications';
 import type { FastingProtocol, FastingSettings } from '@/types/db';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 const SAVED_MESSAGE: Record<ScheduleResult, string> = {
   scheduled: 'Fasting reminders scheduled.',
@@ -23,6 +36,8 @@ const PROTOCOLS: { key: FastingProtocol; label: string; minutes: number }[] = [
 ];
 
 export default function Fasting() {
+  const { colors } = useTheme();
+  const s = useStyles();
   const { session } = useAuth();
   const [enabled, setEnabled] = useState(false);
   const [protocol, setProtocol] = useState<FastingProtocol>('16_8');
@@ -31,6 +46,9 @@ export default function Fasting() {
   const [notifyStart, setNotifyStart] = useState(true);
   const [notifyEnd, setNotifyEnd] = useState(true);
   const [saving, setSaving] = useState(false);
+  const now = useNow(30_000);
+  const startTime = parseHHMM(start);
+  const at = startTime ? fastingNow(startTime, windowMinutes, now) : null;
 
   const load = useCallback(async () => {
     const uid = session?.user.id;
@@ -87,12 +105,15 @@ export default function Fasting() {
     <Screen>
       <ScrollView contentContainerStyle={{ paddingVertical: space.lg }}>
         <Text style={s.h1}>Intermittent fasting</Text>
+        <CoachLines style={{ marginBottom: space.md }} lines={fastingLines({ enabled, validStart: !!startTime, at })} />
         <Card style={{ marginBottom: space.md }}>
           <View style={s.rowBetween}>
             <Text style={s.label}>Enabled</Text>
             <Toggle value={enabled} onValueChange={setEnabled} label="Fasting enabled" />
           </View>
         </Card>
+
+        {enabled && at ? <FastingGauge at={at} /> : null}
 
         <Text style={s.label}>Protocol</Text>
         <View style={s.row}>
@@ -136,8 +157,62 @@ export default function Fasting() {
   );
 }
 
+/** The current time, refreshed every `ms`. */
+function useNow(ms: number): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), ms);
+    return () => clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+/**
+ * Where today's fast stands, as a speedometer (board: "Fasting shown in a speedometer fashion"): hours into the
+ * fast on a dial as long as the fast, with the fat-burning zone shaded. Live from the settings on screen, like
+ * the timeline, so switching protocol swings the needle.
+ */
+function FastingGauge({ at }: { at: FastingPhase }) {
+  const s = useStyles();
+  const [width, setWidth] = useState(0);
+  const fasting = at.phase === 'fasting';
+  const maxHours = at.fastingMinutes / 60;
+  const zoneFrom = at.fastingMinutes > KETOSIS_AFTER_MINUTES ? KETOSIS_AFTER_MINUTES / 60 : null;
+  const size = Math.min(300, Math.floor(width));
+  const left = Math.ceil(at.remainingMinutes);
+  return (
+    <Card style={{ marginBottom: space.md }}>
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {size > 0 ? (
+          <Speedometer
+            size={size}
+            progress={fasting && at.fastingMinutes > 0 ? at.elapsedMinutes / at.fastingMinutes : 0}
+            max={maxHours}
+            zoneFrom={zoneFrom}
+            accessibilityLabel={fasting ? 'Fasting progress' : 'Eating window'}
+            accessibilityText={
+              fasting
+                ? `${fmtDuration(Math.floor(at.elapsedMinutes))} of ${fmtDuration(at.fastingMinutes)}, ${fmtDuration(left)} to go`
+                : `Eating window open, ${fmtDuration(left)} left, fast starts at ${fmtClock(at.endsAt)}`
+            }
+          >
+            <Text style={s.gaugeCaption}>{fasting ? 'Fasting' : 'Eating window'}</Text>
+            <Text style={s.gaugeValue}>{fasting ? fmtHM(at.elapsedMinutes) : fmtHM(left)}</Text>
+            <Text style={s.gaugeSub}>{fasting ? `${fmtDuration(left)} to go` : `left · fast starts at ${fmtClock(at.endsAt)}`}</Text>
+          </Speedometer>
+        ) : null}
+      </View>
+      {zoneFrom != null ? (
+        <Text style={[s.muted, { textAlign: 'center' }]}>Shaded: the fat-burning zone, from about {zoneFrom} h</Text>
+      ) : null}
+    </Card>
+  );
+}
+
 /** The daily cycle for the settings on screen (unsaved edits included): eat, fast, and the ~12 h checkpoint. */
 function Timeline({ start, windowMinutes }: { start: string; windowMinutes: number }) {
+  const { colors } = useTheme();
+  const s = useStyles();
   const startTime = parseHHMM(start);
   if (!startTime) {
     return (
@@ -199,7 +274,10 @@ function Timeline({ start, windowMinutes }: { start: string; windowMinutes: numb
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
+  gaugeCaption: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4, color: colors.muted, textTransform: 'uppercase' },
+  gaugeValue: { fontSize: 40, lineHeight: 46, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  gaugeSub: { fontSize: 13, fontWeight: '600', color: colors.muted, textAlign: 'center' },
   h1: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: space.md },
   step: { flexDirection: 'row' },
   rail: { width: 32, alignItems: 'center' },
@@ -212,4 +290,4 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginBottom: 8 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.card, marginTop: 8 },
-});
+}));

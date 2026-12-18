@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Screen } from '@/components/kit';
@@ -7,9 +7,12 @@ import { isISODate, mealForNow, todayLocalISO } from '@/lib/dates';
 import { isMealType } from '@/lib/diary';
 import { errorMessage } from '@/lib/errors';
 import { foodKey, lookupBarcode } from '@/lib/food';
-import { colors, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
+import { makeStyles, useTheme } from '@/providers/theme';
 
 export default function Scan() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = isMealType(params.meal) ? params.meal : mealForNow();
   const day = isISODate(params.date) ? params.date : todayLocalISO();
@@ -101,8 +104,8 @@ export default function Scan() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   sheet: { padding: space.lg, backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   statusText: { color: colors.text, textAlign: 'center', fontSize: 15 },
-});
+}));
