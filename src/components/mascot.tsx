@@ -41,9 +41,10 @@ const POSES: Record<MascotKind, Record<Pose, Joints>> = {
   },
   bikeress: {
     idle: { l: 4, le: 0, r: -4, re: 0, head: 0 },
-    wave: { l: 4, le: 0, r: -140, re: -26, head: -6 },
-    // Both arms up.
-    cheer: { l: 150, le: 12, r: -150, re: -12, head: 0 },
+    // Her arms are shorter than the biker's: kept wider so the hands clear the helmet.
+    wave: { l: 4, le: 0, r: -118, re: -16, head: -6 },
+    // Both arms up in a V.
+    cheer: { l: 120, le: 16, r: -120, re: -16, head: 0 },
     point: { l: 4, le: 0, r: -84, re: -6, head: -7 },
   },
 };
