@@ -32,6 +32,13 @@ export interface SavedGoalContext {
 
 const toNum = (v: unknown): number | null => (v == null ? null : Number(v));
 
+/** The user's active goal, or null before onboarding. */
+export async function loadActiveGoal(uid: string): Promise<Goal | null> {
+  const { data, error } = await supabase.from('goals').select('*').eq('user_id', uid).eq('is_active', true).maybeSingle();
+  if (error) throw error;
+  return (data as Goal | null) ?? null;
+}
+
 /** Current goal, body metrics and latest weigh-in, for editing an existing goal. */
 export async function loadGoalContext(uid: string, profile: Profile | null): Promise<SavedGoalContext> {
   const [goalRes, weightRes] = await Promise.all([

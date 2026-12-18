@@ -62,6 +62,8 @@ export default function Profile() {
           ) : null}
           <View style={{ height: space.md }} />
           <Button title="Edit goal" variant="secondary" onPress={() => router.push('/edit-goal')} />
+          <View style={{ height: space.sm }} />
+          <Button title="Weight log" variant="secondary" onPress={() => router.push('/weight')} />
         </Card>
         {__DEV__ ? (
           <View style={{ marginBottom: space.md }}>

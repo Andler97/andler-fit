@@ -30,6 +30,17 @@ export interface Profile {
   created_at: string;
 }
 
+export interface WeightLog {
+  id: string;
+  user_id: string;
+  /** Local date of the weigh-in ('YYYY-MM-DD'); always set by the client (the column defaults to the UTC date). */
+  logged_on: string;
+  weight_kg: number;
+  body_fat_pct: number | null;
+  note: string | null;
+  created_at: string;
+}
+
 export interface Goal {
   id: string;
   user_id: string;

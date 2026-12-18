@@ -92,6 +92,7 @@ function InitialLayout() {
       <Stack.Screen name="edit-goal" options={{ presentation: 'modal' }} />
       <Stack.Screen name="meal-quiz" options={{ presentation: 'modal' }} />
       <Stack.Screen name="shopping-list" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="weight" options={{ presentation: 'modal' }} />
       <Stack.Screen name="design-preview" options={{ presentation: 'modal' }} />
     </Stack>
   );

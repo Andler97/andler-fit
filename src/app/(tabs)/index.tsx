@@ -14,6 +14,8 @@ import {
   confirmAsync,
 } from '@/components/kit';
 import { CoachLines } from '@/components/coach';
+import { WeighInSheet } from '@/components/weigh-in-sheet';
+import { WeightCard } from '@/components/weight-card';
 import { useAuth } from '@/providers/auth';
 import { todayLines } from '@/lib/coach';
 import { addDays, dayLabel, dayPhrase, dayTitle, todayLocalISO } from '@/lib/dates';
@@ -21,6 +23,7 @@ import { MEALS, deleteEntry, diaryRange, loadDay, mealRange, sumEntries } from '
 import { errorMessage } from '@/lib/errors';
 import { fmtNum } from '@/lib/food';
 import { goalCategory, type PlanCategory } from '@/lib/meal-plan-core';
+import { dailyWeights, loadWeights, type DayWeight } from '@/lib/weight';
 import type { FoodLogEntry, Goal, MealType } from '@/types/db';
 import { space } from '@/lib/theme';
 import { makeStyles, useTheme } from '@/providers/theme';
@@ -39,8 +42,11 @@ export default function Today() {
   const [picker, setPicker] = useState(false);
 
   // Entries are kept with the day they belong to, so another day's entries never show while one loads.
-  const [loaded, setLoaded] = useState<{ day: string; entries: FoodLogEntry[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ day: string; entries: FoodLogEntry[]; weights: DayWeight[] | null } | null>(
+    null,
+  );
   const entries = loaded?.day === day ? loaded.entries : [];
+  const [weighIn, setWeighIn] = useState(false);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -50,9 +56,14 @@ export default function Today() {
     if (!uid) return;
     const id = ++request.current; // flipping days quickly: only the latest response counts
     try {
-      const data = await loadDay(uid, day);
+      // Weigh-ins from two months before the day (the card's pace needs four weeks); their failure doesn't block
+      // the diary, the card says so instead.
+      const [data, weights] = await Promise.all([
+        loadDay(uid, day),
+        loadWeights(uid, addDays(day, -60)).then(dailyWeights, () => null),
+      ]);
       if (id !== request.current) return;
-      setLoaded({ day, entries: data.entries });
+      setLoaded({ day, entries: data.entries, weights });
       setGoal(data.goal);
       setError(null);
     } catch (e) {
@@ -73,15 +84,16 @@ export default function Today() {
    * A tap on a meal card, its + or one of its entries. The release of a swipe isn't a tap (it lands on the card
    * once the row is open, and web sends a click anyway), and while a Delete is showing a tap just hides it.
    */
-  const pressMeal = (meal: MealType) => {
+  const tap = (action: () => void) => {
     const s = swipes.current;
     if (Date.now() - s.at < SWIPE_RELEASE_MS) return;
     if (s.open) {
       s.open.close();
       return;
     }
-    router.push({ pathname: '/add-food', params: { meal, date: day } });
+    action();
   };
+  const pressMeal = (meal: MealType) => tap(() => router.push({ pathname: '/add-food', params: { meal, date: day } }));
 
   /** Confirms, then deletes. Resolves true when the entry was deleted. */
   const remove = async (entry: FoodLogEntry): Promise<boolean> => {
@@ -203,7 +215,32 @@ export default function Today() {
             swipes={swipes}
           />
         ))}
+
+        {day <= today && loaded?.day === day ? (
+          <>
+            <SectionTitle>Weight</SectionTitle>
+            <WeightCard
+              weights={loaded.weights}
+              day={day}
+              today={today}
+              goal={goal}
+              onOpen={() => tap(() => router.push('/weight'))}
+              onLog={() => tap(() => setWeighIn(true))}
+            />
+          </>
+        ) : null}
       </ScrollView>
+      {uid && loaded?.weights ? (
+        <WeighInSheet
+          visible={weighIn}
+          uid={uid}
+          day={day}
+          existing={Object.fromEntries(loaded.weights.map((p) => [p.day, p.kg]))}
+          lastKg={loaded.weights.filter((p) => p.day <= day).at(-1)?.kg ?? (goal?.start_weight_kg != null ? Number(goal.start_weight_kg) : null)}
+          onClose={() => setWeighIn(false)}
+          onSaved={load}
+        />
+      ) : null}
       {picker ? (
         <DatePickerSheet value={day} min={minDay} max={maxDay} onSelect={goTo} onClose={() => setPicker(false)} />
       ) : null}

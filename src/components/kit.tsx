@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated as RNAnimated,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -388,9 +389,10 @@ export function Sheet({
 }) {
   const s = useStyles();
   const insets = useSafeAreaInsets();
+  // Rises with the keyboard on iOS so a field in the sheet (and its Save button) stays visible.
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.sheetRoot}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.sheetRoot}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={[s.sheet, { paddingBottom: insets.bottom + space.md }]}>
           <View style={s.sheetHeader}>
@@ -399,7 +401,7 @@ export function Sheet({
           </View>
           <View style={{ paddingHorizontal: space.sm }}>{children}</View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

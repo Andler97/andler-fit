@@ -151,3 +151,83 @@ export function goalLines(mode: 'onboarding' | 'edit'): CoachLine[] {
     { id: 'goal.activity', text: 'Be honest about activity: it moves your calories more than you’d think.', pose: 'point' },
   ];
 }
+
+const WEIGHT_TIPS: CoachLine[] = [
+  { id: 'tip.weighTime', text: 'Weigh in at the same time each day. A kilo up or down overnight is mostly water.', pose: 'idle' },
+  { id: 'tip.trend', text: 'The bold line is your trend: it smooths out the daily noise. Watch it, not single days.', pose: 'point' },
+  { id: 'tip.editWeight', text: 'Tap a weigh-in in the list to fix or delete it.', pose: 'point' },
+];
+
+const kg1 = (n: number) => Math.abs(n).toFixed(1);
+
+/** The weight log. `rate` and `planned` are kg a week (negative is a loss); `planned` is 0 for recomp. */
+export function weightLines({
+  count,
+  daysSinceLast,
+  rate,
+  planned,
+  reached,
+}: {
+  count: number;
+  daysSinceLast: number | null;
+  rate: number | null;
+  planned: number | null;
+  reached: boolean;
+}): CoachLine[] {
+  const first = ((): CoachLine => {
+    if (count === 0) {
+      return {
+        id: 'weight.none',
+        text: 'Log your first weigh-in. Mornings work best: after the bathroom, before breakfast.',
+        pose: 'point',
+      };
+    }
+    if (reached) return { id: 'weight.reached', text: 'Target reached! Set a new goal in Profile when you’re ready.', pose: 'cheer' };
+    if (daysSinceLast != null && daysSinceLast >= 7) {
+      return {
+        id: 'weight.stale',
+        text: `Last weigh-in was ${daysSinceLast} days ago. Hop on the scale and keep the trend honest.`,
+        pose: 'point',
+      };
+    }
+    if (rate == null || planned == null) {
+      return { id: 'weight.more', text: 'A few more weigh-ins over a week and I’ll show your weekly pace.', pose: 'idle' };
+    }
+    const r = kg1(rate);
+    if (planned === 0) {
+      return Math.abs(rate) <= 0.15
+        ? { id: 'weight.steady', text: 'Weight’s holding steady: that’s the plan. Training does the rest.', pose: 'cheer' }
+        : {
+            id: 'weight.drift',
+            text: `Drifting ${rate > 0 ? 'up' : 'down'} ${r} kg a week. Nudge your portions to hold steady.`,
+            pose: 'idle',
+          };
+    }
+    const losing = planned < 0;
+    const ratio = rate / planned;
+    if (Math.abs(rate) < 0.1) {
+      return losing
+        ? { id: 'weight.flatLose', text: 'Trend’s flat. Log everything for a week: drinks and snacks add up fast.', pose: 'idle' }
+        : { id: 'weight.flatGain', text: 'Trend’s flat. Add a snack a day: nuts, yogurt or a shake.', pose: 'point' };
+    }
+    if (ratio < 0) {
+      return losing
+        ? { id: 'weight.upWhileLosing', text: 'Trend’s heading up. Check the log for extras and get back on route.', pose: 'idle' }
+        : { id: 'weight.downWhileGaining', text: 'Trend’s heading down. You need a surplus to build: eat a bit more.', pose: 'point' };
+    }
+    if (ratio < 0.5) {
+      return losing
+        ? { id: 'weight.slowLose', text: `Down ${r} kg a week, slower than planned. Steady wins: tighten the portions a little.`, pose: 'idle' }
+        : { id: 'weight.slowGain', text: `Up ${r} kg a week, slower than planned. Add a snack to fuel the build.`, pose: 'point' };
+    }
+    if (ratio > 1.6) {
+      return losing
+        ? { id: 'weight.fastLose', text: `Down ${r} kg a week, faster than planned. Keep protein up so the muscle stays.`, pose: 'point' }
+        : { id: 'weight.fastGain', text: `Up ${r} kg a week, faster than planned. Trim a snack to keep it lean.`, pose: 'idle' };
+    }
+    return losing
+      ? { id: 'weight.onLose', text: `Down ${r} kg a week: right on pace. Steady throttle!`, pose: 'cheer' }
+      : { id: 'weight.onGain', text: `Up ${r} kg a week: right on pace for your bulk.`, pose: 'cheer' };
+  })();
+  return [first, ...WEIGHT_TIPS];
+}
