@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Button, Card, Screen } from '@/components/kit';
+import { Button, Card, ErrorNote, Screen } from '@/components/kit';
+import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import type { Goal } from '@/types/db';
@@ -13,13 +14,19 @@ export default function Profile() {
   const { session, profile, signOut } = useAuth();
   const router = useRouter();
   const [goal, setGoal] = useState<Goal | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
+  const uid = session?.user.id;
   const load = useCallback(async () => {
-    const uid = session?.user.id;
     if (!uid) return;
-    const { data } = await supabase.from('goals').select('*').eq('user_id', uid).eq('is_active', true).maybeSingle();
+    const { data, error } = await supabase.from('goals').select('*').eq('user_id', uid).eq('is_active', true).maybeSingle();
+    if (error) {
+      setError(errorMessage(error, 'Could not load your goal.'));
+      return;
+    }
+    setError(null);
     setGoal((data as Goal) ?? null);
-  }, [session]);
+  }, [uid]);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,13 +53,14 @@ export default function Profile() {
         </Card>
         <Card style={{ marginBottom: space.md }}>
           <Text style={s.label}>Goal</Text>
+          {error ? <ErrorNote message={error} onRetry={load} style={{ marginTop: space.sm }} /> : null}
           <Text style={s.value}>{goalLabel}</Text>
           {goal?.daily_calorie_target ? (
             <Text style={s.sub}>
               {goal.daily_calorie_target} kcal · P {goal.protein_g} / C {goal.carbs_g} / F {goal.fat_g} g
             </Text>
           ) : null}
-          <Text> </Text>
+          <View style={{ height: space.md }} />
           <Button title="Edit goal" variant="secondary" onPress={() => router.push('/edit-goal')} />
         </Card>
         {__DEV__ ? (

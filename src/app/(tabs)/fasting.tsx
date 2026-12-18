@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
-import { Button, Card, Ionicons, Pill, Screen, Toggle, type IconName } from '@/components/kit';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { Button, Card, ErrorNote, Ionicons, Pill, Screen, Toggle, type IconName } from '@/components/kit';
+import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
 import { CoachLines } from '@/components/coach';
@@ -46,31 +47,43 @@ export default function Fasting() {
   const [notifyStart, setNotifyStart] = useState(true);
   const [notifyEnd, setNotifyEnd] = useState(true);
   const [saving, setSaving] = useState(false);
+  // The form shows once the saved settings are in, so nothing toggled before the load returns gets overwritten.
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadError, setLoadError] = useState<string | null>(null);
   const now = useNow(30_000);
   const startTime = parseHHMM(start);
   const at = startTime ? fastingNow(startTime, windowMinutes, now) : null;
 
+  // Keyed on the user id, not the session object: a token refresh replaces the session and would reload the
+  // saved settings over unsaved edits.
+  const uid = session?.user.id;
   const load = useCallback(async () => {
-    const uid = session?.user.id;
     if (!uid) return;
-    const { data } = await supabase.from('fasting_settings').select('*').eq('user_id', uid).maybeSingle();
-    if (data) {
-      const d = data as FastingSettings;
-      setEnabled(d.enabled);
-      setProtocol(d.protocol);
-      setWindowMinutes(d.eating_window_minutes);
-      setStart(d.eating_window_start.slice(0, 5));
-      setNotifyStart(d.notify_start);
-      setNotifyEnd(d.notify_end);
+    setStatus('loading');
+    try {
+      const { data, error } = await supabase.from('fasting_settings').select('*').eq('user_id', uid).maybeSingle();
+      if (error) throw error;
+      if (data) {
+        const d = data as FastingSettings;
+        setEnabled(d.enabled);
+        setProtocol(d.protocol);
+        setWindowMinutes(d.eating_window_minutes);
+        setStart(d.eating_window_start.slice(0, 5));
+        setNotifyStart(d.notify_start);
+        setNotifyEnd(d.notify_end);
+      }
+      setStatus('ready');
+    } catch (e) {
+      setLoadError(errorMessage(e, 'Could not load your fasting settings.'));
+      setStatus('error');
     }
-  }, [session]);
+  }, [uid]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const save = async () => {
-    const uid = session?.user.id;
     if (!uid) return;
     const startTime = parseHHMM(start);
     if (!startTime) {
@@ -94,12 +107,27 @@ export default function Fasting() {
       if (error) throw error;
       const result = await scheduleFastingNotifications(row);
       Alert.alert('Saved', SAVED_MESSAGE[result]);
-    } catch (e: any) {
-      Alert.alert('Could not save', e?.message ?? 'Please try again.');
+    } catch (e) {
+      Alert.alert('Could not save', errorMessage(e, 'Please try again.'));
     } finally {
       setSaving(false);
     }
   };
+
+  if (status !== 'ready') {
+    return (
+      <Screen>
+        <View style={{ paddingVertical: space.lg }}>
+          <Text style={s.h1}>Intermittent fasting</Text>
+          {status === 'error' && loadError ? (
+            <ErrorNote message={loadError} onRetry={load} />
+          ) : (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: space.lg }} />
+          )}
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen>

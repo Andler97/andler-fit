@@ -116,8 +116,9 @@ export + delete as a P1 chore before any public launch.
 
 **Known issues**
 - Diary entries can only be deleted (swipe left or long-press, with a confirm), not edited.
-- Fasting and Profile loads still ignore Supabase `error`s; Today, add-food and food detail show them. The fasting
-  settings load also overwrites anything toggled before it returns.
+- Load errors show as an `ErrorNote` (kit) with Try again on Fasting and Profile; Today, add-food and food detail
+  show theirs as text. Fasting shows its form only once the saved settings are in, and loads keyed on the user id
+  (a session object changes on every token refresh, which reloaded the settings over unsaved edits).
 - Contrast: fat (`#636366`) on a card is 2.8:1, under 3:1 for graphics; the ring/bar track (`border`) is a faint
   1.2:1 on a card. Text, muted text and red text/icons are ≥ 5:1.
 - Female theme contrast: the pink `accent` on white is 3.6:1 (graphics only, never text) and carbs (`#B08497`) 3.2:1;
@@ -126,7 +127,8 @@ export + delete as a P1 chore before any public launch.
 - The black biker on the black theme relies on its gray outline and the red floor glow; it's low-key by design (all
   black was asked for). Check it on the iPhone before tuning `mascotPalettes.biker`.
 - The launch screen is black for everyone (app.json), so women see black, then pink once the profile loads.
-- The tabs have no icons (a placeholder triangle shows), as before 2026-12-18.
+- Tab icons are Ionicons (filled when selected). On web the tab labels' descenders are clipped (RN-web caps the
+  one-line label's height); a `lineHeight` doesn't help there. Native measures labels itself (unchecked on iPhone).
 - Use the kit's `Toggle`, not RN's `Switch` (owner, 2026-11-21: white knob, "ON" inside the red track). `Switch`
   can't show a label, and on web it paints its own teal thumb.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no

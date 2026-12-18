@@ -203,6 +203,23 @@ export function IconButton({
   );
 }
 
+/** A load or save error in the theme's danger color, with an optional "Try again". */
+export function ErrorNote({ message, onRetry, style }: { message: string; onRetry?: () => void; style?: ViewStyle }) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  return (
+    <View style={[s.errorRow, style]} accessibilityRole="alert">
+      <Ionicons name="alert-circle" size={18} color={colors.danger} style={{ marginTop: 1 }} />
+      <Text style={s.errorText}>{message}</Text>
+      {onRetry ? (
+        <Pressable onPress={onRetry} accessibilityRole="button" hitSlop={8}>
+          <Text style={s.errorRetry}>Try again</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function SectionTitle({ children }: { children: ReactNode }) {
   const s = useStyles();
   return <Text style={s.section}>{children}</Text>;
@@ -532,6 +549,9 @@ const useStyles = makeStyles(({ colors, cardShadow }) => ({
     color: colors.white,
   },
   toggleThumb: { width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: colors.white },
+  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginBottom: space.sm },
+  errorText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.danger },
+  errorRetry: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.primary },
   section: { fontSize: 13, fontWeight: '700', letterSpacing: 1.2, color: colors.muted, textTransform: 'uppercase', marginTop: space.lg, marginBottom: space.sm },
   barWrap: { height: BAR_H, justifyContent: 'center' },
   barTrack: { height: BAR_H, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
