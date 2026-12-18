@@ -43,31 +43,56 @@ training (tracks history, varies exercises over time) via pre-composed sets *or*
 illustrations (2–3 frame animations, muscle-group highlight) · Dietary quiz → AI-integrated consultant (uses quiz
 answers + logged products to suggest foods/supplements for the coming week) · Tips push with random advice ·
 Chatbot · AI voice assistant ("Jarvis") · Android build · iOS build.
+**Seen on the board 2026-12-18** (newer cards and stickies): "Four languages: EN, BG, RU, UA" · "7-day meal plan
+section" · Integrate Apple Health / Android Health Connect step counting · a calisthenics course ($5/month) · store
+go-to / disliked foods · Goal → Weight loss / Maintenance / Muscle gain → Lean bulk / Dirty bulk · stickies "✅ The
+end of the eating window… - Fasting shown in a 'speedometer' fashion - Ladies' fasting" (the speedometer is built;
+"Ladies' fasting" isn't specified anywhere, so it isn't built: ask the owner) and "✅ Omnivore / ✅ Vegetarian meal
+plan - Lactose-free - Allergen-free".
 
 **Design** is owned on the Azi Checklist and **not decided yet**: colors (red and grey?), fonts, misc. elements;
 an interactive buffed chibi biker mascot; interface arrangement (element positions, amount and size of text);
 exercise illustrations/animations. **Owner, 2026-11-20:** where a color has to be picked, use **red and gray**
-(not Lifesum's green). **Owner, 2026-11-21: dark theme.** `theme.ts` holds the owner's dark palette (bg `#000000`,
-card `#1C1C1E`, border `#2C2C2E`, text `#FAFAFA`, muted `#8E8E93`, primary/danger `#FF453A`, macros
-carbs/protein/fat = `#8E8E93`/`#FF453A`/`#636366`); the app is dark-only (`userInterfaceStyle: "dark"`, light
-status bar, a navigation theme built from the tokens in the root layout). Bottom sheets use `card`, one step above
-the page. **Red fills under white text or icons use `primaryDark`** (buttons, + buttons, active pills, the calendar's
+(not Lifesum's green). **Owner, 2026-11-21: dark theme.** Bottom sheets use `card`, one step above the page.
+**Red fills under white text or icons use `primaryDark`** (buttons, + buttons, active pills, the calendar's
 selected day, Delete; owner, 2026-11-21): white on `primary` is 3.4:1, under WCAG AA, and 5.0:1 on `primaryDark`.
-`primary` stays for red text, icons, rings, bars and switch tracks. The app icon and splash (blue `#208AEF`) are still Expo template placeholders. Build UI
-on the tokens in `src/lib/theme.ts` so the palette can be swapped later, and don't introduce a visual direction
-of your own. Lifesum screenshots are the owner's reference for food-logging layout; the board's "Nutritional
-information" panel was explicitly left out for now.
+`primary` is for red/pink text and icons; `accent` for rings, bars, gauges and particles. The app icon and splash
+(blue `#208AEF`) are still Expo template placeholders. Lifesum screenshots are the owner's reference for
+food-logging layout; the board's "Nutritional information" panel was explicitly left out for now.
+
+**Owner, 2026-12-18 (design notes not on the board):**
+- **Two themes by the profile's sex.** Male: black, dark gray and red (the dark palette above: bg `#000000`, card
+  `#1C1C1E`, border `#2C2C2E`, text `#FAFAFA`, muted `#8E8E93`, primary/accent `#FF453A`, primaryDark `#D7263D`).
+  Female: pink and white, a light theme (bg `#FFF4F8`, card `#FFFFFF`, border `#F6D9E6`, text `#2A1520`, muted
+  `#8A6676`, primary `#D6006F` for text, primaryDark `#C2005F` for fills, accent `#FF1B8D` = Andler Riders' neon pink
+  for graphics, danger `#DC0F49`). **"Other" and an unknown sex get the male theme** (also sign-in and the start of
+  onboarding): a default picked while building it; the owner's call. The goal form's Male/Female pills preview the theme live.
+- **Trackers animate when they move**, differently per theme: yellow metal-scraping sparks (male), bubbles (female).
+  Progress bars, rings and the fasting dial glide to new values (0.9 s) and throw particles off their moving tip.
+- **Two mascots that guide and encourage**: a buffed chibi biker in all black, always in a black helmet and black
+  visor (male); an elegant chibi bikeress in all white, white helmet, black visor, blonde hair coming out from below
+  the helmet (female). The current drawings are code-drawn placeholders until the Azi Checklist's mascot is designed.
+- The board's "Fasting shown in a 'speedometer' fashion" sticky is built as the fasting dial.
+- **Brand: Andler** (andler-riders.com, source in the `Andler97/motorcycle-joyride` repo): premium motorcycle
+  joyrides in Burgas / Sunny Beach (pro rider drives, you ride on the back), aiming at a premium moto network
+  (moto taxi, rescue, chauffeur) for congested cities. Look: black, a white brush "ANDLER" wordmark, neon pink
+  `#FF1B8D`, crimson `#DC0F49`, sunset orange `#FF6535`, glowing ember motes. Voice: short, punchy, upbeat ("Short
+  rides. Big thrills.", "The city is stuck. We are not."). The mascots' lines follow that voice.
+
+Build UI on the theme: `useTheme()` and `makeStyles()` from `src/providers/theme.tsx`, tokens in `src/lib/theme.ts`
+(both palettes have the same keys). Never import a palette directly in a screen, and don't introduce a visual
+direction of your own beyond the owner's notes.
 
 **Decided (owner, 2026-11-18):** sign-in is **Google + Apple only**, with no email/password or magic link,
 even though the board's Architecture frame says "Auth (email)" and Open decisions still lists it.
 
 **Open decisions (board, not blocking)**: default units metric (BG) vs imperial
-toggle; languages EN now, BG/RU via i18n; monetization (Stripe subscription, when); GDPR consent + data
+toggle; languages EN now, then BG/RU/UA via i18n (the board's "Four languages: EN, BG, RU, UA" card); monetization (Stripe subscription, when); GDPR consent + data
 export/delete (health data); paid food-DB fallback if OFF coverage gaps show; who vets the exercise library.
 Board recommendations (stickies): metric default and i18n keys from day 1 so BG/RU drop in later; treat GDPR
 export + delete as a P1 chore before any public launch.
 
-## Implementation status (2026-11-21)
+## Implementation status (2026-12-18)
 | Area | State |
 |---|---|
 | Google sign-in | ✅ iPhone (Expo Go, S256 PKCE), ✅ web. Android dev build exists, never run on a device |
@@ -81,7 +106,10 @@ export + delete as a P1 chore before any public launch.
 | Weight log + trend | ❌ table exists, no UI |
 | Fasting | ⚠️ presets only (no custom). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h) ✅ web, live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
 | Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Since 2026-12-09 weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 and are fitted to the targets (second snack, next-best swaps, repeated day; ±7.5 % kcal, fat 18–35 %); dirty bulk says "Coming soon". Not yet seen in the app: a plan with a second snack or a repeated day, or a maintenance, lean-bulk or vegetarian plan. The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
-| Dark theme | ✅ web (2026-11-21): diary, add-food, food detail + sheets, fasting, profile, edit goal (same form as onboarding). Not seen: sign-in (needs signing out), scan (no camera on web), anything on iPhone |
+| Themes (male / female) | ✅ web (2026-12-18, backend mocked in the browser): sign-in, onboarding (pills switch the theme live), Today, Fasting, design preview; `npx expo export` iOS + Android bundle. Earlier dark-only checks (2026-11-21) covered add-food, food detail + sheets, profile, edit goal. Not seen: the female theme on add-food, food detail, meal plans, quiz, shopping list, scan; anything on iPhone (incl. `Appearance.setColorScheme` turning alerts/keyboard light for women in Expo Go) |
+| Tracker motion | ✅ web: progress bars, rings and the fasting dial glide 0 → value on mount and to each new value, with sparks (male) or bubbles (female) off the tip; reduced motion jumps and shows none. Not on iPhone (frame rate untested) |
+| Fasting speedometer | ✅ web: 240° dial as long as the fast, hour ticks, the fat-burning zone from 12 h shaded, pointer + progress arc, readout (hours into the fast, or the eating window's time left). Live every 30 s and from unsaved form edits |
+| Mascots + coach | ✅ web: biker / bikeress (placeholder art) with idle breathing, a visor glint, poses (idle, wave, cheer, point) and a hop on tap; both on sign-in; a coach bubble on Today (today only), Fasting and the goal form, tap for the next line (`src/lib/coach.ts`). Not on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
 | GDPR export/delete | ❌ not started |
 
@@ -91,6 +119,13 @@ export + delete as a P1 chore before any public launch.
   settings load also overwrites anything toggled before it returns.
 - Contrast: fat (`#636366`) on a card is 2.8:1, under 3:1 for graphics; the ring/bar track (`border`) is a faint
   1.2:1 on a card. Text, muted text and red text/icons are ≥ 5:1.
+- Female theme contrast: the pink `accent` on white is 3.6:1 (graphics only, never text) and carbs (`#B08497`) 3.2:1;
+  the bar track (`border`) is a faint 1.3:1 on white, like the dark theme's. The mascots' outlines are 2.3–2.9:1 on
+  their backgrounds; they're decorative.
+- The black biker on the black theme relies on its gray outline and the red floor glow; it's low-key by design (all
+  black was asked for). Check it on the iPhone before tuning `mascotPalettes.biker`.
+- The launch screen is black for everyone (app.json), so women see black, then pink once the profile loads.
+- The tabs have no icons (a placeholder triangle shows), as before 2026-12-18.
 - Use the kit's `Toggle`, not RN's `Switch` (owner, 2026-11-21: white knob, "ON" inside the red track). `Switch`
   can't show a label, and on web it paints its own teal thumb.
 - OFF text search (search.openfoodfacts.org) has no serving sizes, and USDA Foundation/SR Legacy foods have no
@@ -126,7 +161,12 @@ export + delete as a P1 chore before any public launch.
 - Expo SDK 58, React Native 0.88, expo-router (file-based routing under `src/app`), TypeScript (strict), React Compiler on.
 - Backend: Supabase (Postgres + RLS, Auth, Edge Functions). Project ref `kwwmliqibpgyolehatmw`, org "Andler Test", region eu-central-1.
 - Food data: USDA FoodData Central (generic foods) + Open Food Facts (packaged foods, barcodes), both via the
-  `food-search` edge function. UI extras: `react-native-svg` (rings), `@expo/vector-icons` (Ionicons); both in Expo Go.
+  `food-search` edge function. UI extras: `react-native-svg` (rings, dial, mascots), `@expo/vector-icons`
+  (Ionicons), `react-native-reanimated` (tweens, particles, mascot poses, all on the UI thread); all in Expo Go.
+- Effects: no effects library on purpose. Sparks and bubbles are a small Reanimated particle pool
+  (`src/components/fx/particles.tsx`) that runs in Expo Go and on web. If effects outgrow it, `@shopify/react-native-skia`
+  (in Expo Go; web needs CanvasKit WASM loaded first) or `lottie-react-native` with free LottieFiles animations
+  (check each file's license) are the upgrade paths.
 - Builds: EAS project `@andler97/andlerfit` (`eas.json` profiles: development / preview / production).
 - Repo: github.com/Andler97/andler-fit (`main`). Path alias: `@/*` -> `src/*`.
 
@@ -168,7 +208,11 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
    out of `(auth)`/`(onboarding)`, so screens for signed-in, onboarded users must live outside those groups
    (that's why editing a goal is `src/app/edit-goal.tsx`, not the onboarding route). Typed routes
    (`.expo/types`) regenerate only while Metro runs, so start it before `tsc` after adding a route.
-5. **UI**: compose from `src/components/kit.tsx` + `src/lib/theme.ts` tokens; no hard-coded colors.
+5. **UI**: compose from `src/components/kit.tsx`; style with `makeStyles((theme) => …)` and read colors with
+   `useTheme()` (`src/providers/theme.tsx`), so both themes work; no hard-coded colors. Trackers come from the kit
+   (`ProgressBar`, `Ring`) or `speedometer.tsx` so they animate with the theme's particles; a mascot message goes in
+   `src/lib/coach.ts` and on screen through `CoachLines`. Check both themes in the dev-only design preview
+   (Profile → Design preview; on web `/design-preview` opens signed out in development).
 6. **Native modules**: `npx expo install <pkg>` only. A module that isn't in Expo Go needs a dev build,
    which is Android-only until there's an Apple Developer account, so iPhone testing would stop.
 7. **Secrets**: server-side only (Supabase Edge Function secrets), never `EXPO_PUBLIC_*`.
@@ -270,15 +314,20 @@ How it's built (2026-12-08, fitting 2026-12-09):
 ```
 src/app/            expo-router routes: (auth), (onboarding), (tabs) (index, meal-plans, fasting, profile),
                     add-food.tsx, food/[id].tsx, scan.tsx, edit-goal.tsx, meal-quiz.tsx, shopping-list.tsx,
-                    _layout.tsx (redirect gate; registers the modals)
-src/providers/      auth.tsx (session + social sign-in)
+                    design-preview.tsx (dev only), _layout.tsx (redirect gate; registers the modals; theme →
+                    navigation colors and status bar)
+src/providers/      auth.tsx (session + social sign-in), theme.tsx (theme from the profile's sex, useTheme,
+                    makeStyles, live preview)
 src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions/macros/track/favorites),
                     diary (meals, ranges, day load), fasting (HH:MM parsing, window/ketosis times), errors,
-                    notifications, dates (local ISO days, relative day labels), theme,
+                    notifications, dates (local ISO days, relative day labels), theme (both palettes, particle
+                    colors, mascot colors), coach (what the mascots say),
                     meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export)
 src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
-                    DatePickerSheet/confirmAsync),
-                    goal-form.tsx (onboarding + edit goal)
+                    DatePickerSheet/confirmAsync/useTween),
+                    goal-form.tsx (onboarding + edit goal), speedometer.tsx (fasting dial),
+                    fx/particles.tsx (sparks/bubbles), mascot.tsx + mascot-art.tsx (biker, bikeress),
+                    coach.tsx (mascot + speech bubble)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
 supabase/functions  food-search, meal-plan (+ prompt.ts), _shared/meal-plan-core.ts (Deno; excluded from the
