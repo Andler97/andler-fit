@@ -223,6 +223,11 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 
 ## Auth — hard-won gotchas (don't regress these)
 - **Never `await` a Supabase data query inside `onAuthStateChange`.** It holds an auth lock and deadlocks on web. Track the session in the callback; load the profile in a separate effect keyed on the user id. (See `src/providers/auth.tsx`.)
+- **`loading` stays true until the signed-in user's profile has loaded** (fixed 2026-12-18). Before, the gate routed
+  on a profile that hadn't arrived: every launch went through `/(onboarding)/goal` and back to the tabs, and a deep
+  link (a modal route such as `/weight`) was lost. `/` is a placeholder spinner (`src/app/index.tsx`) that the gate
+  sends on to the tabs. A failed profile load shows "Can't reach your profile" with Try again and Sign out, where it
+  used to look like a new user and open onboarding.
 - `flowType: 'pkce'` is required (OAuth returns `?code=`, exchanged via `exchangeCodeForSession`).
 - **Keep `import '@/lib/webcrypto'` before `createClient`** (`src/lib/supabase.ts`). Hermes has no WebCrypto; without the expo-crypto shim supabase-js silently uses a Math.random verifier and a `plain` challenge. Check: edge logs for `/auth/v1/authorize` show `code_challenge_method=s256`.
 - Web uses a full-page redirect (`redirectTo: window.location.origin`); native uses `WebBrowser.openAuthSessionAsync` + manual code exchange (also caught from `Linking` events, deduped per code). App scheme is `andlerfit`.

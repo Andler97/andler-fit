@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/db';
 import type { Session } from '@supabase/supabase-js';
@@ -62,7 +63,12 @@ async function completeOAuthRedirect(url: string): Promise<void> {
 interface AuthContextValue {
   session: Session | null;
   profile: Profile | null;
+  /** True until the session is known and, when signed in, until that user's profile has loaded (or failed). */
   loading: boolean;
+  /** Why the signed-in user's profile couldn't load; the app can't route without it. */
+  profileError: string | null;
+  /** Load the profile again after a failure. */
+  retryProfile: () => void;
   refreshProfile: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
@@ -72,7 +78,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
-  const { data } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  if (error) throw error;
   return (data as Profile) ?? null;
 }
 
@@ -80,6 +87,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  // The user whose profile load finished, with its error if it failed. Until it matches the signed-in user the
+  // app keeps loading: routing on a profile that hadn't arrived sent every signed-in user through onboarding on
+  // launch, and a deep link (a modal route) lost its target. A failed load used to look like "no profile" too.
+  const [profileLoad, setProfileLoad] = useState<{ userId: string; error: string | null } | null>(null);
+  const [profileAttempt, setProfileAttempt] = useState(0);
 
   // Bootstrap session + subscribe to changes.
   // IMPORTANT: never await a Supabase data call inside onAuthStateChange — the auth
@@ -129,21 +141,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userId = session?.user?.id;
     if (!userId) {
       setProfile(null);
+      setProfileLoad(null);
       return;
     }
     let active = true;
-    fetchProfile(userId).then((p) => {
-      if (active) setProfile(p);
-    });
+    fetchProfile(userId).then(
+      (p) => {
+        if (!active) return;
+        setProfile(p);
+        setProfileLoad({ userId, error: null });
+      },
+      (e: unknown) => {
+        if (active) setProfileLoad({ userId, error: errorMessage(e, 'Could not load your profile.') });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, profileAttempt]);
 
+  const retryProfile = useCallback(() => {
+    setProfileLoad(null);
+    setProfileAttempt((n) => n + 1);
+  }, []);
+
+  // After a save (onboarding, edit goal); the save itself went through. If the reload fails during onboarding the
+  // app can't move on, so it shows the same error and retry as a failed first load (onboarding passes no onDone,
+  // so nothing navigates while that screen is up). Otherwise the profile in hand still routes correctly: keep it.
+  const onboarded = profile?.onboarded_at != null;
   const refreshProfile = useCallback(async () => {
     const userId = session?.user?.id;
-    if (userId) setProfile(await fetchProfile(userId));
-  }, [session?.user?.id]);
+    if (!userId) return;
+    try {
+      setProfile(await fetchProfile(userId));
+    } catch (e) {
+      if (!onboarded) setProfileLoad({ userId, error: errorMessage(e, 'Could not load your profile.') });
+      else console.warn('[auth] profile refresh failed', e);
+    }
+  }, [session?.user?.id, onboarded]);
+
+  const userId = session?.user?.id ?? null;
+  const profileDone = userId != null && profileLoad?.userId === userId;
+  const profileError = profileDone ? (profileLoad?.error ?? null) : null;
 
   const signInWithApple = useCallback(async () => {
     const credential = await AppleAuthentication.signInAsync({
@@ -191,7 +230,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         session,
         profile,
-        loading,
+        loading: loading || (userId != null && !profileDone),
+        profileError,
+        retryProfile,
         refreshProfile,
         signInWithApple,
         signInWithGoogle,

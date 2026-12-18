@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import {
   DarkTheme,
   DefaultTheme,
@@ -12,6 +12,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ErrorNote } from '@/components/kit';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { ThemeProvider, useTheme } from '@/providers/theme';
 import { themes, type AppTheme, type ThemeName } from '@/lib/theme';
@@ -40,31 +41,45 @@ const NAV_THEMES = Object.fromEntries(
 ) as Record<ThemeName, Theme>;
 
 function InitialLayout() {
-  const { session, profile, loading } = useAuth();
+  const { session, profile, loading, profileError, retryProfile, signOut } = useAuth();
   const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || profileError) return;
     const group = segments[0];
     // The dev-only design preview opens signed out too, so the themes can be checked on web.
     if (__DEV__ && (group as string) === 'design-preview') return;
     const inAuth = group === '(auth)';
     const inOnboarding = group === '(onboarding)';
+    // `/` is a placeholder spinner (src/app/index.tsx): every launch starts there and is sent on from here.
+    const atRoot = (segments as string[]).length === 0; // runtime [] (typed routes leave it out)
     if (!session) {
       if (!inAuth) router.replace('/(auth)/sign-in');
     } else if (!profile?.onboarded_at) {
       if (!inOnboarding) router.replace('/(onboarding)/goal');
-    } else if (inAuth || inOnboarding) {
+    } else if (inAuth || inOnboarding || atRoot) {
       router.replace('/(tabs)');
     }
-  }, [session, profile, loading, segments, router]);
+  }, [session, profile, loading, profileError, segments, router]);
 
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
         <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16, backgroundColor: colors.bg }}>
+        <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text }}>Can’t reach your profile</Text>
+        <ErrorNote message={`${profileError.replace(/[.!]?\s*$/, '.')} Check your connection and try again.`} onRetry={retryProfile} />
+        <Pressable onPress={signOut} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 8 }}>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: colors.muted }}>Sign out</Text>
+        </Pressable>
       </View>
     );
   }
