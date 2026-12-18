@@ -140,7 +140,7 @@ export function Particles({
     frame.setActive(true);
     const t = setTimeout(() => {
       frame.setActive(false);
-      last.value = -1;
+      last.set(-1);
     }, MOVE_MS + TAIL_MS);
     return () => clearTimeout(t);
     // `frame`, `last` are stable; only a new move should restart the timer.
