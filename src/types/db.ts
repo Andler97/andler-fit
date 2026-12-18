@@ -10,7 +10,7 @@ import type {
 } from '@/lib/meal-plan-core';
 
 export type UnitSystem = 'metric' | 'imperial';
-/** The app offers male and female only (owner, 2026-12-18). 'other' stays because the database still allows it. */
+/** Male or female (owner, 2026-12-18). 'other' can only come from a row saved before migration 0013. */
 export type Sex = 'male' | 'female' | 'other';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type GoalType = 'lose_weight' | 'gain_muscle' | 'recomp';
