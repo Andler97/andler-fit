@@ -23,9 +23,7 @@ export function ageFromBirthDate(birthDate: string, now: Date = new Date()): num
 export function bmr(params: { sex: Sex; weightKg: number; heightCm: number; age: number }): number {
   const { sex, weightKg, heightCm, age } = params;
   const base = 10 * weightKg + 6.25 * heightCm - 5 * age;
-  if (sex === 'male') return base + 5;
-  if (sex === 'female') return base - 161;
-  return base - 78; // 'other' (only in rows saved before migration 0013): midpoint of the two offsets
+  return sex === 'male' ? base + 5 : base - 161;
 }
 
 export function tdee(bmrValue: number, activity: ActivityLevel): number {

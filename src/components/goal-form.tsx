@@ -26,8 +26,7 @@ const BULKS: { rate: number; label: string }[] = [
   { rate: DIRTY_BULK_RATE_KG_PER_WEEK, label: 'Dirty bulk' },
 ];
 /** Male or Female only (owner, 2026-12-18: no "Other"). */
-type FormSex = Exclude<Sex, 'other'>;
-const SEXES: { key: FormSex; label: string }[] = [
+const SEXES: { key: Sex; label: string }[] = [
   { key: 'male', label: 'Male' },
   { key: 'female', label: 'Female' },
 ];
@@ -53,9 +52,9 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
   useEffect(() => () => previewSex(undefined), [previewSex]);
   const [goalType, setGoalType] = useState<GoalType>('lose_weight');
   const [bulkRate, setBulkRate] = useState(LEAN_BULK_RATE_KG_PER_WEEK);
-  // Onboarding starts on Male, like the theme. Edit starts empty until the profile loads: a profile saved with
-  // "other" (no longer offered) keeps both pills off, so Save asks for one instead of guessing.
-  const [sex, setSex] = useState<FormSex | null>(mode === 'onboarding' ? 'male' : null);
+  // Onboarding starts on Male, like the theme. Edit starts empty until the profile loads, so a profile without a
+  // sex keeps both pills off and Save asks for one instead of guessing.
+  const [sex, setSex] = useState<Sex | null>(mode === 'onboarding' ? 'male' : null);
   const [activity, setActivity] = useState<ActivityLevel>('moderate');
   const [age, setAge] = useState('30');
   const [height, setHeight] = useState('175');
@@ -77,7 +76,7 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
           const lean = goalCategory({ goal_type: 'gain_muscle', rate_kg_per_week: draft.rateKgPerWeek }) === 'lean_bulk';
           setBulkRate(lean ? LEAN_BULK_RATE_KG_PER_WEEK : DIRTY_BULK_RATE_KG_PER_WEEK);
         }
-        if (draft.sex === 'male' || draft.sex === 'female') setSex(draft.sex);
+        if (draft.sex) setSex(draft.sex);
         if (draft.activity) setActivity(draft.activity);
         if (draft.age != null) setAge(String(draft.age));
         if (draft.heightCm != null) setHeight(String(draft.heightCm));

@@ -126,9 +126,6 @@ export + delete as a P1 chore before any public launch.
 - The black biker on the black theme relies on its gray outline and the red floor glow; it's low-key by design (all
   black was asked for). Check it on the iPhone before tuning `mascotPalettes.biker`.
 - The launch screen is black for everyone (app.json), so women see black, then pink once the profile loads.
-- Sex is male, female or null (before onboarding) from migration 0013 on: a `not valid` check, validated by the
-  migration only if no row held `'other'`. The `Sex` type and a BMR midpoint in `nutrition.ts` still cover `'other'`
-  for such older rows; edit goal shows one with neither pill on and asks for Male or Female on Save.
 - The tabs have no icons (a placeholder triangle shows), as before 2026-12-18.
 - Use the kit's `Toggle`, not RN's `Switch` (owner, 2026-11-21: white knob, "ON" inside the red track). `Switch`
   can't show a label, and on web it paints its own teal thumb.
@@ -244,9 +241,10 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
   `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`, `0007_meal_plans`,
   `0008_rls_initplan_fk_indexes`, `0009_seed_w1`, `0010_seed_meal_plan_foods`, `0011_meal_plan_quiz_names`,
-  `0012_user_plan_dish_names`, `0013_profiles_sex_male_female`). Apply in order. **0013 is not applied yet**
-  (2026-12-18: every Supabase MCP database call timed out while the project reported healthy); apply it with
-  `apply_migration`, then run the advisors.
+  `0012_user_plan_dish_names`, `0013_profiles_sex_male_female`). Apply in order.
+- `profiles.sex` is `'male'`, `'female'` or null before onboarding (0013, validated; owner 2026-12-18: no "Other").
+- The Supabase MCP's database calls can time out for a while (2026-12-18: ~30 min, while `get_project` said
+  `ACTIVE_HEALTHY`). Wait and retry; don't change anything to work around it.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
 - `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
   through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
