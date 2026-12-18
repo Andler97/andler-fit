@@ -206,8 +206,8 @@ export const mascotPalettes: Record<Mascot, MascotPalette> = {
 };
 
 /**
- * The theme for a profile's sex. Before the sex is known (sign-in, the start of onboarding) and for "Other",
- * the app keeps its original dark red theme.
+ * The theme for a profile's sex. "Other" gets the male (dark red) theme (owner, 2026-12-18), and so does a
+ * profile whose sex isn't known yet (sign-in, the start of onboarding).
  */
 export function themeNameFor(sex: string | null | undefined): ThemeName {
   return sex === 'female' ? 'female' : 'male';

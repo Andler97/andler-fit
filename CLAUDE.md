@@ -65,8 +65,8 @@ food-logging layout; the board's "Nutritional information" panel was explicitly 
   `#1C1C1E`, border `#2C2C2E`, text `#FAFAFA`, muted `#8E8E93`, primary/accent `#FF453A`, primaryDark `#D7263D`).
   Female: pink and white, a light theme (bg `#FFF4F8`, card `#FFFFFF`, border `#F6D9E6`, text `#2A1520`, muted
   `#8A6676`, primary `#D6006F` for text, primaryDark `#C2005F` for fills, accent `#FF1B8D` = Andler Riders' neon pink
-  for graphics, danger `#DC0F49`). **"Other" and an unknown sex get the male theme** (also sign-in and the start of
-  onboarding): a default picked while building it; the owner's call. The goal form's Male/Female pills preview the theme live.
+  for graphics, danger `#DC0F49`). **Decided (owner, 2026-12-18): "Other" and an unknown sex get the male theme**
+  (so do sign-in and the start of onboarding). The goal form's Male/Female pills preview the theme live.
 - **Trackers animate when they move**, differently per theme: yellow metal-scraping sparks (male), bubbles (female).
   Progress bars, rings and the fasting dial glide to new values (0.9 s) and throw particles off their moving tip.
 - **Two mascots that guide and encourage**: a buffed chibi biker in all black, always in a black helmet and black
