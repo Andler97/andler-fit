@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/errors';
-import type { FoodRow, FoodSource, MealType, Portion } from '@/types/db';
+import type { EntryPatch } from '@/lib/diary';
+import type { FoodLogEntry, FoodRow, FoodSource, MealType, Portion } from '@/types/db';
 
 export type Per100g = {
   kcal: number | null;
@@ -208,7 +209,7 @@ export function logEntryRow(
     logged_on: loggedOn,
     meal_type: meal,
     food_id: item.foodId,
-    food_name: item.brand ? `${item.name} (${item.brand})` : item.name,
+    food_name: entryName(item),
     quantity_g: Math.round(grams * 100) / 100,
     servings: option.grams == null ? null : Math.round(quantity * 100) / 100,
     serving_label: option.label,
@@ -230,6 +231,90 @@ export async function trackFood(
 ): Promise<void> {
   const { error } = await supabase.from('food_log_entries').insert(logEntryRow(uid, item, meal, option, quantity, loggedOn));
   if (error) throw error;
+}
+
+// ---------- editing a logged entry ----------
+
+/** The name a diary entry gets for a food: "Nutella (Ferrero)". */
+function entryName(item: Pick<FoodItem, 'name' | 'brand'>): string {
+  return item.brand ? `${item.name} (${item.brand})` : item.name;
+}
+
+/**
+ * The food to edit a diary entry with. When the entry's food still loads, its per-100 g values and portions;
+ * otherwise (no `food_id`, or the row is gone) the entry's own snapshot: its macros per 100 g and its portion.
+ * The name is always the entry's (meal-plan entries carry the plan's name, not the food row's). A portion the
+ * entry was logged with that the food no longer lists is added, so the amount reads as it was logged.
+ */
+export function itemFromEntry(entry: FoodLogEntry, food: FoodItem | null): FoodItem {
+  const grams = Number(entry.quantity_g);
+  const servings = entry.servings == null ? null : Number(entry.servings);
+  const per100 = (v: number) => (grams > 0 ? (Number(v) * 100) / grams : null);
+  const base: FoodItem = food
+    ? { ...food, ...(entryName(food) === entry.food_name ? {} : { name: entry.food_name, brand: null }) }
+    : {
+        source: 'custom',
+        externalId: entry.id,
+        foodId: null,
+        name: entry.food_name,
+        brand: null,
+        verified: false,
+        generic: false,
+        per100g: {
+          kcal: per100(entry.kcal),
+          protein: per100(entry.protein_g),
+          carbs: per100(entry.carbs_g),
+          fat: per100(entry.fat_g),
+          sugars: null,
+          fiber: null,
+          satFat: null,
+          salt: null,
+        },
+        servingSizeG: null,
+        portions: [],
+        imageUrl: null,
+      };
+  const label = entry.serving_label;
+  if (servings && servings > 0 && label && !portionOptions(base).some((o) => o.grams != null && o.label === label)) {
+    return { ...base, portions: [{ label, grams: grams / servings }, ...base.portions] };
+  }
+  return base;
+}
+
+/** The portion and quantity an entry was logged with, as the amount picker shows them. */
+export function entryAmount(entry: FoodLogEntry, item: FoodItem): { option: PortionOption; quantity: number } {
+  const servings = entry.servings == null ? null : Number(entry.servings);
+  const named = servings != null ? portionOptions(item).find((o) => o.grams != null && o.label === entry.serving_label) : null;
+  return named ? { option: named, quantity: servings! } : { option: GRAMS, quantity: Number(entry.quantity_g) };
+}
+
+/**
+ * What saving the edit form changes, or null for nothing. A new meal alone moves the entry and keeps its
+ * macros; a new amount re-snapshots the macros from the food's per-100 g values.
+ */
+export function entryPatch(
+  entry: FoodLogEntry,
+  item: FoodItem,
+  meal: MealType,
+  option: PortionOption,
+  quantity: number,
+): EntryPatch | null {
+  const row = logEntryRow(entry.user_id, item, meal, option, quantity, entry.logged_on);
+  const sameAmount =
+    row.quantity_g === Number(entry.quantity_g) &&
+    row.servings === (entry.servings == null ? null : Number(entry.servings)) &&
+    (row.serving_label === entry.serving_label || (entry.serving_label == null && option.grams == null));
+  if (sameAmount) return meal === entry.meal_type ? null : { meal_type: meal };
+  return {
+    meal_type: meal,
+    quantity_g: row.quantity_g,
+    servings: row.servings,
+    serving_label: row.serving_label,
+    kcal: row.kcal,
+    protein_g: row.protein_g,
+    carbs_g: row.carbs_g,
+    fat_g: row.fat_g,
+  };
 }
 
 // ---------- favorites & recents ----------

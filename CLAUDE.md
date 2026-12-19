@@ -102,7 +102,7 @@ export + delete as a P1 chore before any public launch.
 | Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ✅ web (2026-12-19, backend mocked): the goal form shows the targets live (kcal, how they're built, P/C/F) and a **protein per kg** stepper (the board's "user can override"); Save wrote the overridden `protein_g`, and Edit goal reads the override back |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
 | Food search + scan | ✅ web, signed in (2026-11-21): live search while typing, Search → USDA with a generic food first ("Egg": Small…Jumbo, Medium default), Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
-| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (`MEAL_SHARES` by goal category: 25/30/30/15 % of the daily target for weight loss and maintenance, 25/25/25/25 for the bulks until the owner confirms; ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); swipe an entry left for a red Delete (long-press still works) |
+| Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (`MEAL_SHARES` by goal category: 25/30/30/15 % of the daily target for weight loss and maintenance, 25/25/25/25 for the bulks until the owner confirms; ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); swipe an entry left for Edit and a red Delete (long-press still deletes). ✅ web (2026-12-19, backend mocked): Edit opens `/entry/[id]`, the food detail form prefilled with the entry's portion, amount and meal; Save is off until something changes, writes only `meal_type` when only the meal moved (macros kept) and re-snapshots the macros when the amount changed; Delete entry confirms first. Entries whose food row is gone are edited from their own snapshot (macros per 100 g, their portion) |
 | Diary days | ✅ web (2026-11-21), not yet on iPhone: ‹ TODAY, 21 NOV › header (Yesterday/Tomorrow/weekday), tap the date → today, long-press → month calendar; range sign-up day (max 365 d back) … today + 7, arrows disable at the bounds. The viewed day rides as a `date` param through add-food → scan / food detail → `trackFood(…, loggedOn)` (row checked: logging on "tomorrow" wrote `logged_on` = tomorrow) |
 | Weight log + trend | ✅ web (2026-12-18, backend mocked in the browser), not on iPhone: `/weight` modal (Today's Weight card, Profile → Weight log): latest weigh-in, change over the range, weekly pace vs plan, kg to target with ≈ weeks, progress from the goal's start weight, chart (1M/3M/6M/1Y/All; trend line, weigh-in dots, dashed target; drag to read a day), a nudge to update targets once the trend is 2 kg from the goal's start weight, the weigh-ins list (tap to edit or delete). Log sheet: day stepper (up to 365 days back), ±0.1 kg, one weigh-in per day. Today's card follows the viewed day (none on future days). Rows checked in the mock only; chart scrubbing untested on a phone |
 | Fasting | ✅ web (2026-12-19, backend mocked): 16:8, 18:6, 20:4, OMAD and **Custom** (whole-hour eating window from 1 h to 12 h, i.e. 23:1 to 12:12; the pill shows the ratio; the app's bounds, the DB allows 30 min–23 h). Start time from a picker sheet (24 hours × quarter hours), no typed HH:MM. Save reads "Saved" until something changes (reminders follow Save only). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h), live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
@@ -115,7 +115,8 @@ export + delete as a P1 chore before any public launch.
 | GDPR export/delete | ❌ not started |
 
 **Known issues**
-- Diary entries can only be deleted (swipe left or long-press, with a confirm), not edited.
+- A tap on a diary entry opens add-food for its meal, like the rest of the card (owner, 2026-11-21); editing is
+  in the swipe (Edit next to Delete). Entries can't move to another day.
 - Load errors show as an `ErrorNote` (kit) with Try again on Fasting, Profile and Weight; Today, add-food and food
   detail show theirs as text (Today's weight card says "Weigh-ins unavailable" without blocking the diary). Fasting shows its form only once the saved settings are in, and loads keyed on the user id
   (a session object changes on every token refresh, which reloaded the settings over unsaved edits).
@@ -334,20 +335,22 @@ How it's built (2026-12-08, fitting 2026-12-09):
 ## Project layout
 ```
 src/app/            expo-router routes: (auth), (onboarding), (tabs) (index, meal-plans, fasting, profile),
-                    add-food.tsx, food/[id].tsx, scan.tsx, edit-goal.tsx, meal-quiz.tsx, shopping-list.tsx,
+                    add-food.tsx, food/[id].tsx (track a food), entry/[id].tsx (edit a diary entry), scan.tsx,
+                    edit-goal.tsx, meal-quiz.tsx, shopping-list.tsx,
                     weight.tsx, design-preview.tsx (dev only), index.tsx (placeholder spinner at `/`), _layout.tsx (redirect gate; registers the modals; theme →
                     navigation colors and status bar)
 src/providers/      auth.tsx (session + social sign-in), theme.tsx (theme from the profile's sex, useTheme,
                     makeStyles, live preview)
 src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions/macros/track/favorites),
-                    diary (meals, ranges, day load), fasting (HH:MM parsing, window/ketosis times), errors,
+                    diary (meals, ranges, day load, entry load/update/delete), fasting (HH:MM parsing, window/ketosis times), errors,
                     notifications, dates (local ISO days, relative day labels), theme (both palettes, particle
                     colors, mascot colors), coach (what the mascots say), weight (daily weigh-ins, trend, pace,
                     load/log/delete),
                     meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export)
 src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
                     DatePickerSheet/TimePickerSheet/confirmAsync/useTween/ErrorNote; Pill is a radio for screen readers),
-                    goal-form.tsx (onboarding + edit goal), speedometer.tsx (fasting dial),
+                    goal-form.tsx (onboarding + edit goal, live targets, protein per kg), food-form.tsx (amount,
+                    portion, meal and macros: Track on food/[id], Save/Delete on entry/[id]), speedometer.tsx (fasting dial),
                     fx/particles.tsx (sparks/bubbles), mascot.tsx + mascot-art.tsx (biker, bikeress),
                     coach.tsx (mascot + speech bubble), weight-chart.tsx, weight-card.tsx (Today),
                     weigh-in-sheet.tsx

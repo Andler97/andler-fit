@@ -94,6 +94,7 @@ export default function Today() {
     action();
   };
   const pressMeal = (meal: MealType) => tap(() => router.push({ pathname: '/add-food', params: { meal, date: day } }));
+  const edit = (entry: FoodLogEntry) => router.push({ pathname: '/entry/[id]', params: { id: entry.id } });
 
   /** Confirms, then deletes. Resolves true when the entry was deleted. */
   const remove = async (entry: FoodLogEntry): Promise<boolean> => {
@@ -211,6 +212,7 @@ export default function Today() {
             dailyKcal={target}
             category={category}
             onAdd={() => pressMeal(m.key)}
+            onEdit={edit}
             onDelete={remove}
             swipes={swipes}
           />
@@ -294,6 +296,7 @@ function MealCard({
   dailyKcal,
   category,
   onAdd,
+  onEdit,
   onDelete,
   swipes,
 }: {
@@ -303,14 +306,15 @@ function MealCard({
   dailyKcal: number | null;
   category: PlanCategory;
   onAdd: () => void;
+  onEdit: (e: FoodLogEntry) => void;
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
   swipes: RefObject<SwipeTracker>;
 }) {
   const st = useStyles();
   const kcal = Math.round(sumEntries(entries).kcal);
   const range = dailyKcal ? mealRange(dailyKcal, meal, category) : null;
-  // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; swipe an entry left
-  // (or long-press it) to delete it. The card is only a touch target: no button role (RN-web would render a
+  // The whole card opens add-food for this meal (owner, 2026-11-21), entries included; swipe an entry left for
+  // Edit and Delete (long-press also deletes). The card is only a touch target: no button role (RN-web would render a
   // <button> around the + <button>) and not grouped for screen readers, which use the labelled + instead.
   return (
     <Pressable
@@ -337,7 +341,7 @@ function MealCard({
       {entries.length > 0 ? (
         <View style={st.entries}>
           {entries.map((e) => (
-            <EntryRow key={e.id} entry={e} onPress={onAdd} onDelete={onDelete} swipes={swipes} />
+            <EntryRow key={e.id} entry={e} onPress={onAdd} onEdit={onEdit} onDelete={onDelete} swipes={swipes} />
           ))}
         </View>
       ) : null}
@@ -351,15 +355,20 @@ type SwipeTracker = { open: SwipeableMethods | null; at: number };
 /** A press this soon after swipe activity is the swipe's release, not a tap. */
 const SWIPE_RELEASE_MS = 500;
 
-/** A diary entry: swipe left to reveal a red Delete; long-press (or the screen-reader action) also deletes. */
+/**
+ * A diary entry: swipe left to reveal Edit and a red Delete; long-press also deletes, and screen readers get both
+ * as actions.
+ */
 function EntryRow({
   entry,
   onPress,
+  onEdit,
   onDelete,
   swipes,
 }: {
   entry: FoodLogEntry;
   onPress: () => void;
+  onEdit: (e: FoodLogEntry) => void;
   onDelete: (e: FoodLogEntry) => Promise<boolean>;
   swipes: RefObject<SwipeTracker>;
 }) {
@@ -377,11 +386,15 @@ function EntryRow({
       swipe.current?.close();
     }
   };
+  const edit = () => {
+    swipe.current?.close();
+    onEdit(entry);
+  };
   return (
     <Swipeable
       ref={swipe}
       overshootRight={false}
-      rightThreshold={DELETE_WIDTH / 2}
+      rightThreshold={ACTION_WIDTH / 2}
       containerStyle={st.swipe}
       onSwipeableOpenStartDrag={mark}
       onSwipeableCloseStartDrag={mark}
@@ -396,23 +409,39 @@ function EntryRow({
         if (swipes.current.open === swipe.current) swipes.current.open = null;
       }}
       renderRightActions={() => (
-        <Pressable
-          onPress={del}
-          accessibilityRole="button"
-          accessibilityLabel={`Delete ${entry.food_name}`}
-          style={({ pressed }) => [st.deleteAction, pressed && { opacity: 0.85 }]}
-        >
-          <Ionicons name="trash-outline" size={20} color={colors.white} />
-          <Text style={st.deleteText}>Delete</Text>
-        </Pressable>
+        <View style={st.actions}>
+          <Pressable
+            onPress={edit}
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${entry.food_name}`}
+            style={({ pressed }) => [st.action, st.editAction, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="create-outline" size={20} color={colors.text} />
+            <Text style={st.editText}>Edit</Text>
+          </Pressable>
+          <Pressable
+            onPress={del}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${entry.food_name}`}
+            style={({ pressed }) => [st.action, st.deleteAction, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="trash-outline" size={20} color={colors.white} />
+            <Text style={st.deleteText}>Delete</Text>
+          </Pressable>
+        </View>
       )}
     >
       <Pressable
         onPress={onPress}
         onLongPress={() => Date.now() - swipes.current.at >= SWIPE_RELEASE_MS && del()}
-        accessibilityHint="Swipe left or long-press to delete"
-        accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
-        onAccessibilityAction={(ev) => ev.nativeEvent.actionName === 'delete' && del()}
+        accessibilityHint="Swipe left to edit or delete"
+        accessibilityActions={[
+          { name: 'edit', label: 'Edit' },
+          { name: 'delete', label: 'Delete' },
+        ]}
+        onAccessibilityAction={(ev) =>
+          ev.nativeEvent.actionName === 'edit' ? edit() : ev.nativeEvent.actionName === 'delete' && del()
+        }
         style={({ pressed }) => [st.entry, pressed && { opacity: 0.6 }]}
       >
         <View style={{ flex: 1, marginRight: space.sm }}>
@@ -427,7 +456,8 @@ function EntryRow({
   );
 }
 
-const DELETE_WIDTH = 88;
+/** Each swipe action (Edit, Delete). */
+const ACTION_WIDTH = 80;
 
 const useStyles = makeStyles(({ colors }) => ({
   dayNav: {
@@ -466,13 +496,11 @@ const useStyles = makeStyles(({ colors }) => ({
     paddingHorizontal: space.md,
     backgroundColor: colors.card,
   },
-  deleteAction: {
-    width: DELETE_WIDTH,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    backgroundColor: colors.primaryDark, // under white text, like every red fill (see theme.ts)
-  },
+  actions: { flexDirection: 'row' },
+  action: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  editAction: { backgroundColor: colors.border }, // a neutral step off the card; text on it is ≥ 12:1
+  editText: { fontSize: 13, fontWeight: '700', color: colors.text },
+  deleteAction: { backgroundColor: colors.primaryDark }, // under white text, like every red fill (see theme.ts)
   deleteText: { fontSize: 13, fontWeight: '700', color: colors.white },
   entryName: { fontSize: 15, fontWeight: '600', color: colors.text },
   entrySub: { fontSize: 13, color: colors.muted, marginTop: 2 },
