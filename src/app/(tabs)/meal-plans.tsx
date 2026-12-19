@@ -27,9 +27,12 @@ import {
   DIETS,
   fitNotes,
   foodName,
+  gapRows,
   mealTotals,
   pickBaseline,
   planFoodIds,
+  quizGaps,
+  type FoodGroupKey,
   type PlanMeal,
 } from '@/lib/meal-plan-core';
 import type { UserMealPlanRow } from '@/types/db';
@@ -231,6 +234,7 @@ export default function MealPlans() {
           minDay={minDay}
           plan={plan}
           foods={foods}
+          gaps={quizGaps(quiz?.food_groups, plan.diet)}
           today={today}
           picked={picked}
           onPick={setPicked}
@@ -285,6 +289,7 @@ function PlanView({
   minDay,
   plan,
   foods,
+  gaps,
   today,
   picked,
   onPick,
@@ -297,6 +302,8 @@ function PlanView({
   minDay: string;
   plan: UserMealPlanRow;
   foods: PlanFoods;
+  /** The food groups the person eats rarely (their quiz), shown with how often the week has them. */
+  gaps: FoodGroupKey[];
   today: string;
   picked: number | null;
   onPick: (i: number) => void;
@@ -316,6 +323,7 @@ function PlanView({
   const targets = plan.targets;
   const canLog = date >= minDay;
   const notes = [...plan.notes, ...fitNotes(plan.plan.days)];
+  const rarely = gapRows(book, plan.plan.days, gaps);
 
   const log = async (meal: PlanMeal, key: string) => {
     if (!uid || logs[key] === 'logging') return;
@@ -413,6 +421,29 @@ function PlanView({
       ) : (
         <Text style={st.muted}>This day has no meals.</Text>
       )}
+
+      {rarely.length ? (
+        <>
+          <SectionTitle>Foods you rarely eat</SectionTitle>
+          <Card>
+            <Text style={st.muted}>You said you rarely eat these. Here's how often this week has them.</Text>
+            {rarely.map((g) => (
+              <View
+                key={g.group}
+                style={st.itemRow}
+                accessible
+                accessibilityLabel={`${g.label}: ${g.value}${g.foods ? `. ${g.foods}` : ''}`}
+              >
+                <View style={{ flex: 1, marginRight: space.sm }}>
+                  <Text style={st.itemName}>{g.label}</Text>
+                  {g.foods ? <Text style={st.muted}>{g.foods}</Text> : null}
+                </View>
+                <Text style={st.amount}>{g.value}</Text>
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       {notes.length ? (
         <>

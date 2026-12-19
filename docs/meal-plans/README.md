@@ -24,6 +24,7 @@ to it: omnivore ✅, vegetarian ✅, lactose-free and allergen-free plans not ye
 | `approved-foods.json` | The approved food list (owner, 2026-12-08): English name (no Bulgarian words), Bulgarian name, quiz name (`quizEn`) and whether the quiz lists it (`inQuiz`), role, gram bounds and step, piece size, shopping group, tags |
 | `build-approved-seed.mjs` | Builds `0010_seed_meal_plan_foods.sql` from `approved-foods.json` (`--write`); skips `pending` foods |
 | `scale-w1.mts` | Fits W1 to the calibration people the way the app does (`fitPlan`: scaling, second snacks, repeated days, validation; `node docs/meal-plans/scale-w1.mts`, `--category`, `--person N --detail`) |
+| `check-week.mts` | Checks which day a repeated day copies and the plan view's "Foods you rarely eat" rows, on W1 rules plans for 576 body types (`node docs/meal-plans/check-week.mts`) |
 
 ## In the app (built 2026-12-08)
 
@@ -45,9 +46,23 @@ A plan never fails over one hard day. Code fits the week in this order (`fitPlan
 2. **Next-best swaps**: without AI, each disliked food (or a vegetarian's meat and fish) tries its best stand-in,
    then the next two, per day, until the day fits.
 3. **A second snack** from another day on a day that is still short of kcal (marked `added`).
-4. **A repeated day** in place of one that still can't be fitted, when at least 4 of 7 days fit (`repeat_of`).
+4. **A repeated day** in place of one that still can't be fitted, when at least 4 of 7 days fit (`repeat_of`). It
+   copies the passing day that keeps the most of the coach's week (2026-12-19): no day twice while another is free,
+   then the fewest food-group meals lost (oily fish, legumes, nuts, whole grains, fruit, dairy; losing one of W1's
+   two legume meals costs more than one of its three nut snacks), then the earliest days. Before, it took the
+   passing days in order, which cut legumes to one meal in 71 of 556 weight-loss plans (30 vegetarian); now none.
 
 "What we changed" says which foods were replaced and which days got a second snack or repeat another day.
+
+**Foods you rarely eat** (2026-12-19). The quiz says "Whatever you eat rarely, your week will have more of." The
+plan view lists each group answered "Rarely" (oily fish for omnivores only) with how often the shown week has it:
+meals for oily fish, legumes and nuts, days for whole grains, fruit and dairy, the lightest day's grams for
+vegetables, and the foods by their quiz names (`quizGaps`, `foodGroupWeek`, `gapRows` in the core). It's computed
+from the plan as shown, so it stays right after a rescale and for agent plans. W1 as written: oily fish 5 meals,
+legumes 2, nuts 3, whole grains 6 days, fruit 4 days, dairy and at least 400 g of vegetables every day. Rules plans
+don't add foods for a gap (the agent's prompt does, rule 4); they rely on W1 covering it. The one weak spot: a day
+over its kcal at every item's minimum drops its snack (`scaleDay`), and two of W1's nut meals are snacks, so 136 of
+556 vegetarian weight-loss plans have nuts in under 2 meals (the row then says "1 meal" or "None this week").
 Validation: every day within ±7.5 % of the kcal target, protein ≥ 95 %, fat 18–35 % of kcal.
 
 **Coverage.** Weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 (`pickBaseline`:

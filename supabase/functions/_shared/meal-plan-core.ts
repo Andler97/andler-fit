@@ -685,6 +685,113 @@ export function cleanQuiz(raw: unknown, approvedIds: ReadonlySet<string>): QuizA
   return { diet: r.diet as Diet, go_to_foods: goTo, disliked_foods: disliked, food_groups: groups };
 }
 
+// ---------- food groups in a week (the quiz's nutrition gaps) ----------
+
+/** The food groups a person eats "rarely" (oily fish only for omnivores), in the quiz's order. */
+export function quizGaps(groups: { readonly [key: string]: string | undefined } | null | undefined, diet: Diet): FoodGroupKey[] {
+  return QUIZ_FOOD_GROUPS.filter((g) => groups?.[g.key] === 'rarely' && !(g.omnivoreOnly && diet === 'vegetarian')).map(
+    (g) => g.key,
+  );
+}
+
+/** The approved-list tag of each group; vegetables and fruit come from the item's role. */
+const GROUP_TAG: Record<Exclude<FoodGroupKey, 'vegetables' | 'fruit'>, string> = {
+  oily_fish: 'oily_fish',
+  legumes: 'legume',
+  whole_grains: 'whole_grain',
+  nuts: 'nuts',
+  dairy: 'dairy',
+};
+
+/** Whether a plan item belongs to a quiz food group. A food outside the approved list counts only as vegetables or fruit. */
+export function inFoodGroup(book: FoodBook, item: Pick<PlanItem, 'food_id' | 'role'>, group: FoodGroupKey): boolean {
+  if (group === 'vegetables') return item.role === 'veg';
+  if (group === 'fruit') return item.role === 'fruit';
+  return (book.get(item.food_id)?.approved?.tags ?? []).includes(GROUP_TAG[group]);
+}
+
+export interface FoodGroupWeek {
+  group: FoodGroupKey;
+  /** Meals that hold the group. */
+  meals: number;
+  /** Days that hold it. */
+  days: number;
+  /** Its grams on the week's lightest day (0 when a day has none). */
+  minDayG: number;
+  /** Its foods by their general (quiz) name, the most grams in the week first (broccoli before garlic). */
+  foods: string[];
+}
+
+/** How a week covers one quiz food group: in how many meals and days, the lightest day's grams, and which foods. */
+export function foodGroupWeek(book: FoodBook, days: PlanDay[], group: FoodGroupKey): FoodGroupWeek {
+  let meals = 0;
+  let daysWith = 0;
+  let minDayG = days.length ? Infinity : 0;
+  const foods = new Map<string, number>();
+  for (const d of days) {
+    let dayG = 0;
+    for (const m of d.meals) {
+      let hit = false;
+      for (const it of m.items) {
+        if (!inFoodGroup(book, it, group)) continue;
+        hit = true;
+        dayG += it.grams;
+        const f = book.get(it.food_id);
+        const name = f ? (f.approved?.quizEn ?? dishWord(f)) : foodName(book, it.food_id);
+        foods.set(name, (foods.get(name) ?? 0) + it.grams);
+      }
+      if (hit) meals++;
+    }
+    if (dayG > 0) daysWith++;
+    minDayG = Math.min(minDayG, dayG);
+  }
+  // A stable sort keeps the week's order among equals.
+  const ranked = [...foods].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  return { group, meals, days: daysWith, minDayG, foods: ranked };
+}
+
+// The plan view's "Foods you rarely eat" (the quiz promises "Whatever you eat rarely, your week will have more of.").
+
+/** One food group the person eats rarely, and how often the shown week has it. */
+export interface GapRow {
+  group: FoodGroupKey;
+  /** The quiz's name without its examples: "Oily fish", "Beans, lentils, chickpeas". */
+  label: string;
+  /** "5 meals", "Every day", "450 g+ a day", "None this week". */
+  value: string;
+  /** "Salmon, mackerel, sea bass and smoked salmon", or null when the week has none. */
+  foods: string | null;
+}
+
+/** Groups a week has a few times, counted in meals; the rest count days. */
+const MEAL_GROUPS: ReadonlySet<FoodGroupKey> = new Set(['oily_fish', 'legumes', 'nuts']);
+
+const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "Salmon, mackerel and trout"; past four foods, "Tomatoes, cucumbers, broccoli, spinach and more". */
+function foodList(names: string[]): string | null {
+  if (!names.length) return null;
+  const shown = names.slice(0, 4).map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n));
+  if (names.length > shown.length) return `${shown.join(', ')} and more`;
+  return shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+}
+
+/** For each food group the person eats rarely, how often the shown week has it and with which foods. */
+export function gapRows(book: FoodBook, days: PlanDay[], gaps: FoodGroupKey[]): GapRow[] {
+  return gaps.map((group) => {
+    const w = foodGroupWeek(book, days, group);
+    const label = (QUIZ_FOOD_GROUPS.find((g) => g.key === group)?.label ?? group).replace(/\s*\(.*\)$/, '');
+    let value: string;
+    if (!w.meals) value = 'None this week';
+    else if (MEAL_GROUPS.has(group)) value = counted(w.meals, 'meal', 'meals');
+    else if (w.days < days.length) value = counted(w.days, 'day', 'days');
+    // Vegetables are in every day; what counts is how much.
+    else if (group === 'vegetables' && w.minDayG >= 100) value = `${Math.floor(w.minDayG / 50) * 50} g+ a day`;
+    else value = 'Every day';
+    return { group, label, value, foods: foodList(w.foods) };
+  });
+}
+
 // ---------- swaps ----------
 
 /** Whether an approved food may stand in for an item of this role in this plan. */
@@ -920,6 +1027,47 @@ export interface FittedPlan {
   validation: PlanValidation;
 }
 
+/** The food groups a repeated day should keep (vegetables are in every day). */
+const KEEP_GROUPS: FoodGroupKey[] = ['oily_fish', 'legumes', 'nuts', 'whole_grains', 'fruit', 'dairy'];
+
+/** How many of a day's meals hold each of KEEP_GROUPS. */
+function groupMeals(book: FoodBook, day: PlanDay): number[] {
+  return KEEP_GROUPS.map((g) => day.meals.filter((m) => m.items.some((it) => inFoodGroup(book, it, g))).length);
+}
+
+/**
+ * Which passing day each day that can't be fitted repeats (an index into `passing`, per such day in order). No day
+ * is repeated twice while another is free; among those picks, the one that keeps the most of the coach's week, each
+ * group weighed by the share of its meals that go missing (losing one of two legume meals costs more than one of
+ * three nut snacks); then the earliest passing days, in order.
+ */
+function pickRepeats(book: FoodBook, fits: DayFit[], passing: DayFit[]): number[] {
+  const failing = fits.filter((f) => f.errors.length).length;
+  const distinct = failing <= passing.length;
+  const want = KEEP_GROUPS.map(() => 0);
+  for (const f of fits) groupMeals(book, f.source).forEach((n, g) => (want[g] += n));
+  const each = passing.map((p) => groupMeals(book, p.day));
+  const kept = KEEP_GROUPS.map((_, g) => each.reduce((sum, c) => sum + c[g], 0));
+  // Picks are tried earliest days first and only a smaller loss replaces the best, so ties keep the earliest.
+  const best = { pick: [] as number[], loss: Infinity };
+  const pick: number[] = [];
+  const walk = (counts: number[]) => {
+    if (pick.length === failing) {
+      const loss = counts.reduce((sum, n, g) => sum + (want[g] > 0 ? Math.max(0, want[g] - n) / want[g] : 0), 0);
+      if (loss < best.loss - 1e-9) Object.assign(best, { pick: [...pick], loss });
+      return;
+    }
+    for (let j = 0; j < passing.length; j++) {
+      if (distinct && pick.includes(j)) continue;
+      pick.push(j);
+      walk(counts.map((n, g) => n + each[j][g]));
+      pick.pop();
+    }
+  };
+  walk(kept);
+  return best.pick;
+}
+
 /** Repeats passing days in place of the ones that can't be fitted, when at least MIN_PASSING_DAYS pass. */
 function finishWeek(
   book: FoodBook,
@@ -929,10 +1077,11 @@ function finishWeek(
   const days = fits.map((f) => f.day);
   const passing = fits.filter((f) => !f.errors.length);
   if (passing.length >= MIN_PASSING_DAYS && passing.length < fits.length) {
+    const picks = pickRepeats(book, fits, passing);
     let next = 0;
     fits.forEach((f, i) => {
       if (!f.errors.length) return;
-      const from = passing[next++ % passing.length].day;
+      const from = passing[picks[next++] ?? 0].day;
       days[i] = { ...cloneDay(from), day: f.source.day, tip: f.source.tip ?? null, repeat_of: from.day };
     });
   }
