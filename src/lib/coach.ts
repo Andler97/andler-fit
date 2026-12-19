@@ -231,3 +231,60 @@ export function weightLines({
   })();
   return [first, ...WEIGHT_TIPS];
 }
+
+const TRAINING_TIPS: CoachLine[] = [
+  { id: 'tip.lastTime', text: 'I set every set’s target from last time. One more rep than last time is a win.', pose: 'point' },
+  { id: 'tip.swap', text: 'Machine taken? Tap the swap icon on an exercise to trade it for one that fits.', pose: 'point' },
+  { id: 'tip.blocks', text: 'Every 4 weeks the exercises change. Same plan, fresh moves.', pose: 'idle' },
+  { id: 'tip.form', text: 'Form first, weight second. Tap “How to” on any exercise.', pose: 'point' },
+];
+
+/** The Training tab. */
+export function trainingLines({
+  hasPlan,
+  done,
+  target,
+  next,
+  open,
+}: {
+  hasPlan: boolean;
+  done: number;
+  target: number;
+  /** The next workout's title. */
+  next: string | null;
+  /** The title of a workout that's started and not finished. */
+  open?: string | null;
+}): CoachLine[] {
+  const first = ((): CoachLine => {
+    if (!hasPlan) {
+      return { id: 'training.setup', text: 'Tell me your days and your gear, and I’ll build your week.', pose: 'point' };
+    }
+    if (open) {
+      return { id: 'training.open', text: `${open} is still open. Jump back in, or finish it to save your sets.`, pose: 'point' };
+    }
+    if (done === 0) {
+      return { id: 'training.weekStart', text: `New week, fresh legs. ${next ?? 'Your workout'} is ready when you are.`, pose: 'wave' };
+    }
+    if (done < target) {
+      return { id: 'training.partway', text: `${done} down, ${target - done} to go this week. Keep the throttle open!`, pose: 'cheer' };
+    }
+    return { id: 'training.weekDone', text: `${done} of ${target} this week: full tank! Rest days build muscle too.`, pose: 'cheer' };
+  })();
+  return [first, ...TRAINING_TIPS];
+}
+
+/** After a workout is saved. `improved`: exercises that beat last time. */
+export function workoutDoneLines({ improved, sets }: { improved: number; sets: number }): CoachLine[] {
+  const first: CoachLine =
+    improved > 0
+      ? {
+          id: 'workout.improved',
+          text: `${improved} ${improved === 1 ? 'exercise' : 'exercises'} up on last time. That’s how it’s done!`,
+          pose: 'cheer',
+        }
+      : { id: 'workout.done', text: `${sets} ${sets === 1 ? 'set' : 'sets'} in the bag. Short ride, big thrill!`, pose: 'cheer' };
+  return [
+    first,
+    { id: 'workout.refuel', text: 'Refuel with some protein in the next few hours, and log it on Today.', pose: 'point' },
+  ];
+}

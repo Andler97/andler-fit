@@ -8,6 +8,7 @@ import type {
   PlanValidation,
   ShoppingGroup,
 } from '@/lib/meal-plan-core';
+import type { Gear, Level, Pattern } from '@/lib/training-core';
 
 export type UnitSystem = 'metric' | 'imperial';
 /** Male or female (owner, 2026-12-18: no "Other"); the database enforces it since migration 0013. */
@@ -192,4 +193,71 @@ export interface UserMealPlanRow {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * A curated exercise (training's source of truth): public read, written only by migrations (seed 0015, from
+ * docs/training/exercises.json). `instructions` holds the cues, one per line.
+ */
+export interface ExerciseRow {
+  id: string;
+  slug: string;
+  name: string;
+  category: string | null;
+  pattern: Pattern;
+  mode: 'reps' | 'seconds';
+  primary_muscles: string[] | null;
+  secondary_muscles: string[];
+  gear: Gear[];
+  difficulty: Level;
+  rank: number;
+  unilateral: boolean;
+  /** The exercise's own rep range (hard bodyweight moves), in place of the goal's; null on both otherwise. */
+  reps_low: number | null;
+  reps_high: number | null;
+  instructions: string | null;
+  equipment: string | null;
+  video_url: string | null;
+  is_public: boolean;
+  created_at: string;
+}
+
+/** What the weekly plan is built from (one row per user). The focus comes from the active goal. */
+export interface TrainingPlanRow {
+  user_id: string;
+  days_per_week: number;
+  gear: Gear[];
+  level: Level;
+  /** Exercises move on to their next variant every 4 weeks from this local date. */
+  started_on: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A finished workout (saved with its sets by the `log_workout` RPC). */
+export interface WorkoutSessionRow {
+  id: string;
+  user_id: string;
+  workout_key: string | null;
+  title: string;
+  /** Local date the workout started on. */
+  performed_on: string;
+  started_at: string;
+  finished_at: string;
+  created_at: string;
+}
+
+export interface WorkoutSetRow {
+  id: string;
+  session_id: string;
+  user_id: string;
+  exercise_id: string;
+  /** The exercise's place in the workout. */
+  position: number;
+  set_number: number;
+  reps: number | null;
+  seconds: number | null;
+  /** Per dumbbell for dumbbell exercises; null without added weight. */
+  weight_kg: number | null;
+  created_at: string;
 }

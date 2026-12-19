@@ -93,7 +93,7 @@ export/delete (health data); paid food-DB fallback if OFF coverage gaps show; wh
 Board recommendations (stickies): metric default and i18n keys from day 1 so BG/RU drop in later; treat GDPR
 export + delete as a P1 chore before any public launch.
 
-## Implementation status (2026-12-18)
+## Implementation status (2026-12-19)
 | Area | State |
 |---|---|
 | Google sign-in | ✅ iPhone (Expo Go, S256 PKCE), ✅ web. Android dev build exists, never run on a device |
@@ -107,6 +107,7 @@ export + delete as a P1 chore before any public launch.
 | Weight log + trend | ✅ web (2026-12-18, backend mocked in the browser), not on iPhone: `/weight` modal (Today's Weight card, Profile → Weight log): latest weigh-in, change over the range, weekly pace vs plan, kg to target with ≈ weeks, progress from the goal's start weight, chart (1M/3M/6M/1Y/All; trend line, weigh-in dots, dashed target; drag to read a day), a nudge to update targets once the trend is 2 kg from the goal's start weight, the weigh-ins list (tap to edit or delete). Log sheet: day stepper (up to 365 days back), ±0.1 kg, one weigh-in per day. Today's card follows the viewed day (none on future days). Rows checked in the mock only; chart scrubbing untested on a phone |
 | Fasting | ✅ web (2026-12-19, backend mocked): 16:8, 18:6, 20:4, OMAD and **Custom** (whole-hour eating window from 1 h to 12 h, i.e. 23:1 to 12:12; the pill shows the ratio; the app's bounds, the DB allows 30 min–23 h). Start time from a picker sheet (24 hours × quarter hours), no typed HH:MM. Save reads "Saved" until something changes (reminders follow Save only). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h), live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
 | Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Since 2026-12-09 weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 and are fitted to the targets (second snack, next-best swaps, repeated day; ±7.5 % kcal, fat 18–35 %); dirty bulk says "Coming soon". Not yet seen in the app: a plan with a second snack or a repeated day, or a maintenance, lean-bulk or vegetarian plan. The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
+| Training (P2) | ✅ web (2026-12-19, backend mocked): **Training tab** (setup: 2–5 workouts a week, gear, level; the focus follows the goal), a weekly full-body plan built by rules from the curated library (not AI), this week's count, next up / pick another, history (tap for sets, delete). **Workout logger** (`/workout`): targets from last time, tick sets (a weighted set needs a weight), rest timer, hold/HIIT timers that chain rounds, swap for today, Finish → `log_workout` (payload checked in the mock), summary. The open workout lives on the phone until Finish. Migrations 0014–0017 applied. ⚠ The 65-exercise library is a draft Claude wrote, **not vetted**. Not on iPhone (haptics, keep-awake, number pads untested) |
 | Themes (male / female) | ✅ web (2026-12-18, backend mocked in the browser): sign-in, onboarding (pills switch the theme live), Today, Fasting, design preview; `npx expo export` iOS + Android bundle. Earlier dark-only checks (2026-11-21) covered add-food, food detail + sheets, profile, edit goal. Not seen: the female theme on add-food, food detail, meal plans, quiz, shopping list, scan; anything on iPhone (incl. `Appearance.setColorScheme` turning alerts/keyboard light for women in Expo Go) |
 | Tracker motion | ✅ web: progress bars, rings and the fasting dial glide 0 → value on mount and to each new value, with sparks (male) or bubbles (female) off the tip; reduced motion jumps and shows none. Not on iPhone (frame rate untested) |
 | Fasting speedometer | ✅ web: 240° dial as long as the fast, hour ticks, the fat-burning zone from 12 h shaded, pointer + progress arc, readout (hours into the fast, or the eating window's time left). Live every 30 s and from unsaved form edits |
@@ -158,6 +159,8 @@ export + delete as a P1 chore before any public launch.
   maintenance, ~35 % of lean-bulk plans) and some repeat a day; their own baselines (M1, LB1) would fix that.
 - Rules-fallback plans keep W1's dish names with the swapped food's name put in ("Trout chili"), which can read
   oddly; the AI path renames dishes itself.
+- Training: no sound when a rest or hold ends (haptics only), and nothing tells you the rest is over while the app is
+  in the background; HIIT rounds don't chain after time away. Exercise illustrations (Azi Checklist) aren't built.
 - The shopping list sums the plan's grams in the state the plan uses: rice and potatoes cooked, pasta and oats
   dry, meat and fish raw (the screen says so).
 
@@ -167,7 +170,8 @@ export + delete as a P1 chore before any public launch.
 - Food data: USDA FoodData Central (generic foods) + Open Food Facts (packaged foods, barcodes), both via the
   `food-search` edge function. UI extras: `react-native-svg` (rings, dial, mascots), `@expo/vector-icons`
   (Ionicons), `react-native-reanimated` (tweens, particles, mascot poses, all on the UI thread), `expo-file-system` +
-  `expo-sharing` (the data export's file and share sheet); all in Expo Go.
+  `expo-sharing` (the data export's file and share sheet), `expo-keep-awake` (screen on during a workout),
+  `expo-haptics` (timer taps); all in Expo Go.
 - Effects: no effects library on purpose. Sparks and bubbles are a small Reanimated particle pool
   (`src/components/fx/particles.tsx`) that runs in Expo Go and on web. If effects outgrow it, `@shopify/react-native-skia`
   (in Expo Go; web needs CanvasKit WASM loaded first) or `lottie-react-native` with free LottieFiles animations
@@ -255,7 +259,8 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - Migrations: `supabase/migrations/` (`0001_init_mvp`, `0002_harden_functions`, `0003_food_search`,
   `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`, `0007_meal_plans`,
   `0008_rls_initplan_fk_indexes`, `0009_seed_w1`, `0010_seed_meal_plan_foods`, `0011_meal_plan_quiz_names`,
-  `0012_user_plan_dish_names`, `0013_profiles_sex_male_female`). Apply in order.
+  `0012_user_plan_dish_names`, `0013_profiles_sex_male_female`, `0014_training`, `0015_seed_exercises`,
+  `0016_seed_exercises_dumbbells`, `0017_exercise_rep_ranges`). Apply in order.
 - `profiles.sex` is `'male'`, `'female'` or null before onboarding (0013, validated; owner 2026-12-18: no "Other").
 - The Supabase MCP's database calls can time out for a while (2026-12-18: ~30 min, while `get_project` said
   `ACTIVE_HEALTHY`). Wait and retry; don't change anything to work around it.
@@ -289,7 +294,8 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 ## Data model (tables)
 profiles, goals (one active per user), weight_logs, foods, food_log_entries,
 fasting_settings, fasting_logs, meal_plan_foods, meal_plan_baselines, meal_plan_quiz, user_meal_plans,
-meal_plan_runs, and stubs: exercises (training, P2), push_tokens (tips, P3).
+meal_plan_runs, exercises (the curated training library, public read), training_plans, workout_sessions,
+workout_sets, and a stub: push_tokens (tips, P3).
 
 ## AI work (P2+) — engineering constraints
 - Call models only from Supabase Edge Functions; the API key is a function secret, never in the app. Keep JWT
@@ -340,11 +346,26 @@ How it's built (2026-12-08, fitting 2026-12-09):
   seeded by migration (follow 0009); new approved foods go through `approved-foods.json` →
   `build-approved-seed.mjs`.
 
+## Training (2026-12-19; board pillar 4, Andler Checklist "Training program builder")
+Pre-composed path only (rules in code, no AI yet); details in `docs/training/README.md`.
+- **Library**: `exercises` rows with a `slug`, `pattern`, `mode` (reps/seconds), `gear`, `difficulty`, `rank` and
+  optional `reps_low`/`reps_high`. Source: `docs/training/exercises.json` → `build-exercise-seed.mjs --write 00NN_<name>`
+  (rows matched by slug; never delete one, set `is_public = false`). It's a **draft nobody has vetted** (board, Open
+  decisions); the Training tab says so.
+- **Plan**: `training_plans` keeps only days/gear/level/start; the workouts are computed (`buildWorkouts` in
+  `src/lib/training-core.ts`, pure, no imports) from the library, those settings and the active goal's focus, and move
+  on to new variants every 4 weeks from `started_on`. Change the rules there, not in screens, and run
+  `node docs/training/check.mjs` after any change to them or to the library.
+- **Logging**: the open workout is a draft on the phone (`andlerfit:workout:<uid>`, logic in `src/lib/workout-core.ts`)
+  until Finish, which calls `log_workout` (one transaction, idempotent on the session id) with the ticked sets only.
+  `last_sets` feeds each exercise's target. A set's `exercise_id` must exist in `exercises` (FK); the app never shows
+  an exercise the library doesn't return.
+
 ## Project layout
 ```
-src/app/            expo-router routes: (auth), (onboarding), (tabs) (index, meal-plans, fasting, profile),
+src/app/            expo-router routes: (auth), (onboarding), (tabs) (index, training, meal-plans, fasting, profile),
                     add-food.tsx, food/[id].tsx (track a food), entry/[id].tsx (edit a diary entry), scan.tsx,
-                    edit-goal.tsx, meal-quiz.tsx, shopping-list.tsx,
+                    edit-goal.tsx, meal-quiz.tsx, shopping-list.tsx, workout.tsx (the workout logger),
                     weight.tsx, design-preview.tsx (dev only), index.tsx (placeholder spinner at `/`), _layout.tsx (redirect gate; registers the modals; theme →
                     navigation colors and status bar)
 src/providers/      auth.tsx (session + social sign-in), theme.tsx (theme from the profile's sex, useTheme,
@@ -355,6 +376,8 @@ src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions
                     colors, mascot colors), coach (what the mascots say), weight (daily weigh-ins, trend, pace,
                     load/log/delete),
                     meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export),
+                    training-core (plan builder, progression; pure), training (library, plan, history, draft, save),
+                    workout-core (the open workout: ticks, timers, rests; pure),
                     account (data export, account deletion), save-file (+ .web: share sheet / download)
 src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
                     DatePickerSheet/TimePickerSheet/confirmAsync/useTween/ErrorNote; Pill is a radio for screen readers),
@@ -362,7 +385,7 @@ src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/Prog
                     portion, meal and macros: Track on food/[id], Save/Delete on entry/[id]), speedometer.tsx (fasting dial),
                     fx/particles.tsx (sparks/bubbles), mascot.tsx + mascot-art.tsx (biker, bikeress),
                     coach.tsx (mascot + speech bubble), weight-chart.tsx, weight-card.tsx (Today),
-                    weigh-in-sheet.tsx
+                    weigh-in-sheet.tsx, training-setup.tsx (plan settings), workout-exercise.tsx (logger card)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
 supabase/functions  food-search, meal-plan (+ prompt.ts), delete-account, _shared/meal-plan-core.ts (Deno; excluded from the
@@ -370,6 +393,8 @@ supabase/functions  food-search, meal-plan (+ prompt.ts), delete-account, _share
 docs/SETUP.md       run / OAuth / builds
 docs/meal-plans/    meal-plan method, categories, baseline plans, approved foods, seed builders, checkers,
                     build prompt
+docs/training/      README (how plans, progression and the logger work), exercises.json (the library, DRAFT),
+                    build-exercise-seed.mjs (checks it, writes seed migrations)
 ```
 
 ## Do NOT touch

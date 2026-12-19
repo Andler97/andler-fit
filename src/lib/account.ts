@@ -30,6 +30,9 @@ const SOURCES: Source[] = [
   { key: 'user_meal_plans', table: 'user_meal_plans', owner: 'user_id', order: 'id' },
   { key: 'meal_plan_runs', table: 'meal_plan_runs', owner: 'user_id', order: 'id' },
   { key: 'push_tokens', table: 'push_tokens', owner: 'user_id', order: 'id' },
+  { key: 'training_plans', table: 'training_plans', owner: 'user_id', order: 'user_id' },
+  { key: 'workout_sessions', table: 'workout_sessions', owner: 'user_id', order: 'id' },
+  { key: 'workout_sets', table: 'workout_sets', owner: 'user_id', order: 'id', select: '*, exercises(slug, name)' },
 ];
 
 /** Supabase answers at most 1,000 rows a request; a year of diary entries can be more. */

@@ -6,6 +6,7 @@ import { useTheme } from '@/providers/theme';
 /** Filled when the tab is selected, outline otherwise. */
 const ICONS = {
   index: ['today', 'today-outline'],
+  training: ['barbell', 'barbell-outline'],
   'meal-plans': ['nutrition', 'nutrition-outline'],
   fasting: ['speedometer', 'speedometer-outline'],
   profile: ['person', 'person-outline'],
@@ -28,6 +29,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Today', tabBarIcon: tabIcon('index') }} />
+      <Tabs.Screen name="training" options={{ title: 'Training', tabBarIcon: tabIcon('training') }} />
       <Tabs.Screen name="meal-plans" options={{ title: 'Meal plans', tabBarIcon: tabIcon('meal-plans') }} />
       <Tabs.Screen name="fasting" options={{ title: 'Fasting', tabBarIcon: tabIcon('fasting') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('profile') }} />

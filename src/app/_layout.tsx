@@ -101,6 +101,8 @@ function InitialLayout() {
       <Stack.Screen name="meal-quiz" options={{ presentation: 'modal' }} />
       <Stack.Screen name="shopping-list" options={{ presentation: 'modal' }} />
       <Stack.Screen name="weight" options={{ presentation: 'modal' }} />
+      {/* No swipe-down mid-workout: closing is a button, and the workout stays open on the phone. */}
+      <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen name="design-preview" options={{ presentation: 'modal' }} />
     </Stack>
   );
