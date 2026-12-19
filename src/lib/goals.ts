@@ -1,5 +1,5 @@
 import { todayLocalISO } from '@/lib/dates';
-import { ageFromBirthDate, bmr, macroTargets, tdee, type MacroTargets } from '@/lib/nutrition';
+import { ageFromBirthDate, bmr, defaultProteinPerKg, macroTargets, tdee, type MacroTargets } from '@/lib/nutrition';
 import { DEFAULT_RATE_KG_PER_WEEK } from '@/lib/meal-plan-core';
 import { supabase } from '@/lib/supabase';
 import type { ActivityLevel, Goal, GoalType, Profile, Sex } from '@/types/db';
@@ -14,6 +14,8 @@ export interface GoalDraft {
   targetWeightKg: number | null;
   /** kg per week. Chosen in the form for gain goals (lean or dirty bulk); see `goalRate`. */
   rateKgPerWeek: number | null;
+  /** Protein in g per kg, when the user overrode the goal's default (board: "user can override"); else null. */
+  proteinPerKg: number | null;
 }
 
 /** The rate a goal is saved with: the chosen one for gain, the default for weight loss, none for recomp. */
@@ -31,6 +33,18 @@ export interface SavedGoalContext {
 }
 
 const toNum = (v: unknown): number | null => (v == null ? null : Number(v));
+
+/**
+ * The protein override a saved goal was made with, or null for the goal's default. Not stored on its own: the
+ * grams are the start weight × g/kg, rounded, so dividing back gives the g/kg to 0.1 at any real body weight.
+ */
+export function savedProteinPerKg(goal: Pick<Goal, 'goal_type' | 'protein_g' | 'start_weight_kg'>): number | null {
+  const grams = toNum(goal.protein_g);
+  const kg = toNum(goal.start_weight_kg);
+  if (!grams || !kg) return null;
+  const perKg = Math.round((grams / kg) * 10) / 10;
+  return perKg === defaultProteinPerKg(goal.goal_type) ? null : perKg;
+}
 
 /** The user's active goal, or null before onboarding. */
 export async function loadActiveGoal(uid: string): Promise<Goal | null> {
@@ -67,6 +81,7 @@ export async function loadGoalContext(uid: string, profile: Profile | null): Pro
             goalType: goal.goal_type,
             targetWeightKg: toNum(goal.target_weight_kg),
             rateKgPerWeek: toNum(goal.rate_kg_per_week),
+            proteinPerKg: savedProteinPerKg(goal),
           }
         : {}),
       ...(profile?.sex ? { sex: profile.sex } : {}),
@@ -95,6 +110,7 @@ export async function saveGoal(
     weightKg: draft.weightKg,
     sex: draft.sex,
     rateKgPerWeek: rate ?? undefined,
+    proteinPerKg: draft.proteinPerKg,
   });
 
   // The form only asks for age: keep a stored birth date while it still yields the same age.

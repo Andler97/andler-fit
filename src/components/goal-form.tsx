@@ -1,10 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CoachLines } from '@/components/coach';
-import { Button, Pill, Screen } from '@/components/kit';
+import { Button, Card, IconButton, Ionicons, Pill, Screen } from '@/components/kit';
 import { goalLines } from '@/lib/coach';
-import { loadGoalContext, saveGoal } from '@/lib/goals';
-import { KCAL_PER_KG } from '@/lib/nutrition';
+import { goalRate, loadGoalContext, saveGoal } from '@/lib/goals';
+import {
+  KCAL_PER_KG,
+  PROTEIN_OVERRIDE_PER_KG,
+  PROTEIN_RECOMMENDED_PER_KG,
+  bmr,
+  defaultProteinPerKg,
+  kcalFloor,
+  macroTargets,
+  tdee,
+} from '@/lib/nutrition';
 import {
   DIRTY_BULK_RATE_KG_PER_WEEK,
   LEAN_BULK_RATE_KG_PER_WEEK,
@@ -61,6 +70,8 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
   const [weight, setWeight] = useState('80');
   const [targetWeight, setTargetWeight] = useState('');
   const [lastWeightKg, setLastWeightKg] = useState<number | null>(null);
+  // Protein in g/kg when the user overrides the goal's default; null follows the goal (and changes with it).
+  const [proteinPerKg, setProteinPerKg] = useState<number | null>(null);
   const [loading, setLoading] = useState(mode === 'edit');
   const [saving, setSaving] = useState(false);
 
@@ -82,6 +93,7 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
         if (draft.heightCm != null) setHeight(String(draft.heightCm));
         if (draft.weightKg != null) setWeight(String(draft.weightKg));
         setTargetWeight(draft.targetWeightKg != null ? String(draft.targetWeightKg) : '');
+        setProteinPerKg(draft.proteinPerKg ?? null);
         setLastWeightKg(last);
       })
       .catch((e: unknown) =>
@@ -121,6 +133,7 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
           weightKg: weightN,
           targetWeightKg: targetN,
           rateKgPerWeek: goalType === 'gain_muscle' ? bulkRate : null,
+          proteinPerKg,
         },
         { profile, lastWeightKg },
       );
@@ -197,6 +210,18 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
           ))}
         </View>
 
+        <TargetsCard
+          goalType={goalType}
+          rate={goalRate(goalType, goalType === 'gain_muscle' ? bulkRate : null)}
+          sex={sex}
+          activity={activity}
+          age={parseInt(age, 10)}
+          heightCm={parseFloat(height)}
+          weightKg={parseFloat(weight)}
+          proteinPerKg={proteinPerKg}
+          onProteinPerKg={setProteinPerKg}
+        />
+
         <View style={{ height: space.lg }} />
         <Button title={mode === 'edit' ? 'Save' : 'Save and continue'} loading={saving} onPress={save} />
         {mode === 'edit' && onDone ? (
@@ -207,6 +232,149 @@ export function GoalForm({ mode, onDone }: { mode: 'onboarding' | 'edit'; onDone
         ) : null}
       </ScrollView>
     </Screen>
+  );
+}
+
+const fmtKcal = (n: number) => Math.round(n).toLocaleString('en-US');
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * The targets the form will save, live as it's filled in: kcal (and how it was worked out), protein, carbs and
+ * fat, and the protein override (board: "protein 1.6–2.2 g/kg, user can override"). Raising protein takes the
+ * calories from carbs; the + stops where carbs would reach zero.
+ */
+function TargetsCard({
+  goalType,
+  rate,
+  sex,
+  activity,
+  age,
+  heightCm,
+  weightKg,
+  proteinPerKg,
+  onProteinPerKg,
+}: {
+  goalType: GoalType;
+  rate: number | null;
+  sex: Sex | null;
+  activity: ActivityLevel;
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  proteinPerKg: number | null;
+  onProteinPerKg: (perKg: number | null) => void;
+}) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const valid = sex != null && age >= 10 && age <= 120 && heightCm >= 100 && heightCm <= 250 && weightKg >= 25 && weightKg <= 350;
+  if (!valid) {
+    return (
+      <>
+        <Text style={s.label}>Your daily targets</Text>
+        <Card>
+          <Text style={s.hint}>Fill in sex, age, height and weight to see your targets.</Text>
+        </Card>
+      </>
+    );
+  }
+  const maintenance = tdee(bmr({ sex, weightKg, heightCm, age }), activity);
+  const fallback = defaultProteinPerKg(goalType);
+  const perKg = proteinPerKg ?? fallback;
+  // An override that matches the goal's default (after switching goals) reads as the default.
+  const overridden = proteinPerKg != null && proteinPerKg !== fallback;
+  const t = macroTargets({ goalType, tdee: maintenance, weightKg, sex, rateKgPerWeek: rate ?? undefined, proteinPerKg: perKg });
+  const floored = t.kcal === kcalFloor(sex) && Math.round(maintenance) !== t.kcal && goalType !== 'gain_muscle';
+  const delta = Math.round(Math.abs(t.kcal - maintenance));
+  const sign = goalType === 'lose_weight' ? '−' : '+';
+  const basis = floored
+    ? `Maintenance ${fmtKcal(maintenance)} kcal\n${fmtKcal(t.kcal)} is the lowest target the app sets`
+    : goalType === 'recomp'
+      ? `Maintenance: recomp keeps calories level and builds with protein`
+      : `Maintenance ${fmtKcal(maintenance)} kcal\n${sign} ${fmtKcal(delta)} kcal for about ${sign}${rate} kg a week`;
+  // Raising protein takes calories from carbs; stop before carbs reach zero.
+  const roomPerKg = Math.floor(((t.kcal - t.fat_g * 9) / 4 / weightKg) * 10) / 10;
+  const maxPerKg = Math.min(PROTEIN_OVERRIDE_PER_KG.max, Math.max(roomPerKg, fallback));
+  const set = (next: number) => {
+    const v = round1(Math.min(maxPerKg, Math.max(PROTEIN_OVERRIDE_PER_KG.min, next)));
+    onProteinPerKg(v === fallback ? null : v);
+  };
+  const outside = perKg < PROTEIN_RECOMMENDED_PER_KG.min || perKg > PROTEIN_RECOMMENDED_PER_KG.max;
+  return (
+    <>
+      <Text style={s.label}>Your daily targets</Text>
+      <Card>
+        <Text style={s.kcal} accessibilityLabel={`${t.kcal} kilocalories a day`}>
+          {fmtKcal(t.kcal)}
+          <Text style={s.kcalUnit}> kcal a day</Text>
+        </Text>
+        <Text style={[s.hint, { marginTop: 2 }]}>{basis}</Text>
+        <View style={s.macros}>
+          {(
+            [
+              ['Protein', t.protein_g, colors.protein],
+              ['Carbs', t.carbs_g, colors.carbs],
+              ['Fat', t.fat_g, colors.fat],
+            ] as const
+          ).map(([label, grams, color]) => (
+            <View key={label} style={s.macro} accessible accessibilityLabel={`${label} ${grams} grams`}>
+              <View style={[s.macroDot, { backgroundColor: color }]} />
+              <View>
+                <Text style={s.macroValue}>{grams} g</Text>
+                <Text style={s.macroLabel}>{label}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+        <View style={s.divider} />
+        <View style={s.proteinRow}>
+          <View style={{ flex: 1, marginRight: space.sm }}>
+            <Text style={s.itemTitle}>Protein per kg</Text>
+            <Text style={[s.hint, { marginTop: 2 }]}>
+              {overridden ? 'Your choice' : 'Set for your goal'}
+              {'\n'}Usual range {PROTEIN_RECOMMENDED_PER_KG.min}–{PROTEIN_RECOMMENDED_PER_KG.max}
+            </Text>
+          </View>
+          <IconButton
+            icon="remove"
+            variant="light"
+            size={40}
+            label="Less protein"
+            onPress={() => set(perKg - 0.1)}
+            disabled={perKg <= PROTEIN_OVERRIDE_PER_KG.min}
+          />
+          <Text style={s.stepValue} accessibilityLiveRegion="polite" accessibilityLabel={`${perKg.toFixed(1)} grams per kilogram`}>
+            {perKg.toFixed(1)}
+          </Text>
+          <IconButton
+            icon="add"
+            variant="light"
+            size={40}
+            label="More protein"
+            onPress={() => set(perKg + 0.1)}
+            disabled={perKg >= maxPerKg}
+          />
+        </View>
+        {outside ? (
+          <View style={s.note}>
+            <Ionicons name="alert-circle" size={15} color={colors.amber} />
+            <Text style={[s.hint, { flex: 1 }]}>
+              {perKg > PROTEIN_RECOMMENDED_PER_KG.max
+                ? 'Above the usual range: fine if you like it, the extra comes out of carbs.'
+                : goalType === 'lose_weight'
+                  ? 'Below the usual range: muscle is harder to keep while you lose weight.'
+                  : goalType === 'gain_muscle'
+                    ? 'Below the usual range: muscle grows slower on less protein.'
+                    : 'Below the usual range: recomp leans on protein to build muscle.'}
+            </Text>
+          </View>
+        ) : null}
+        {overridden ? (
+          <Pressable onPress={() => onProteinPerKg(null)} accessibilityRole="button" style={s.reset}>
+            <Text style={s.resetText}>Reset to {fallback.toFixed(1)} g/kg</Text>
+          </Pressable>
+        ) : null}
+      </Card>
+    </>
   );
 }
 
@@ -231,7 +399,21 @@ const useStyles = makeStyles(({ colors }) => ({
   h1: { fontSize: 28, fontWeight: '800', color: colors.text, marginBottom: space.lg },
   label: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: 8, marginTop: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap' },
-  hint: { fontSize: 13, color: colors.muted, marginTop: 4 },
+  hint: { fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: 4 },
+  kcal: { fontSize: 32, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  kcalUnit: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  macros: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md },
+  macro: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  macroDot: { width: 10, height: 10, borderRadius: 5 },
+  macroValue: { fontSize: 17, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  macroLabel: { fontSize: 12, color: colors.muted },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: space.md },
+  proteinRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  itemTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  stepValue: { minWidth: 40, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: space.sm },
+  reset: { alignSelf: 'flex-start', paddingVertical: 8, marginTop: 2 },
+  resetText: { fontSize: 14, fontWeight: '700', color: colors.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: space.md },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.card },
 }));

@@ -99,7 +99,7 @@ export + delete as a P1 chore before any public launch.
 | Google sign-in | ✅ iPhone (Expo Go, S256 PKCE), ✅ web. Android dev build exists, never run on a device |
 | Apple sign-in | ⏸ wired, deferred (needs the ~$100/yr Apple Developer account; also unlocks App Store + iOS builds) |
 | Resend registration emails | ❌ not started |
-| Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ❌ protein override |
+| Onboarding → targets | ✅ math matches DB; ran on web, not re-run on iPhone. ✅ web (2026-12-19, backend mocked): the goal form shows the targets live (kcal, how they're built, P/C/F) and a **protein per kg** stepper (the board's "user can override"); Save wrote the overridden `protein_g`, and Edit goal reads the override back |
 | Edit goal | ✅ iPhone (Expo Go): `/edit-goal` modal prefills from profile + active goal + latest weigh-in; saves keep goal history and `onboarded_at`. Weigh-in-on-weight-change not yet exercised |
 | Food search + scan | ✅ web, signed in (2026-11-21): live search while typing, Search → USDA with a generic food first ("Egg": Small…Jumbo, Medium default), Packaged foods → OFF, favorites + recents in FOOD, portion picker, Grams starting at 0, Track → `food_log_entries` with `food_id`/`servings`/`serving_label` (rows checked). `food-search { barcode }` returns OFF products with a `foodId`. ❌ not yet run on iPhone (camera scan → detail untested) |
 | Diary by meal | ✅ web (2026-11-21), not yet on iPhone: Breakfast/Lunch/Dinner/Snack cards with kcal eaten vs a recommended band (`MEAL_SHARES` by goal category: 25/30/30/15 % of the daily target for weight loss and maintenance, 25/25/25/25 for the bulks until the owner confirms; ±15 %), entries per meal; tapping anywhere on a card (or its +) opens add-food for that meal (owner); swipe an entry left for a red Delete (long-press still works) |
@@ -271,6 +271,10 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - Goals keep history: saving retires the active row and inserts a new one (one active per user via a unique partial index), restoring the old row if the insert fails. `src/lib/goals.ts` owns this; onboarding and edit both go through it. A weigh-in is logged only when the weight changed.
 - Macro math lives in `src/lib/nutrition.ts` (Mifflin-St Jeor BMR × activity; lose at 0.5 kg/week, gain at the
   goal's `rate_kg_per_week` (lean 0.25 / dirty 0.5, picked in the goal form), recomp at maintenance; kcal floor 1500 male / 1200 otherwise; protein 1.8 / 2.2 / 2.0 g/kg for lose / gain / recomp).
+  The goal form can override protein per kg: 1.0–3.0 g/kg in 0.1 steps (app bounds; a note shows outside the usual
+  1.6–2.2), and never past the point where carbs would reach 0 g. Protein comes out of carbs; kcal and fat don't move.
+  There's no column for it: `savedProteinPerKg` (`src/lib/goals.ts`) reads it back as `protein_g / start_weight_kg`
+  (one decimal), and a value equal to the goal's default counts as no override.
 - After schema changes, run the Supabase security advisors and keep them at zero.
 
 ## Data model (tables)
