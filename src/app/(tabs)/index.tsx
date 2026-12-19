@@ -198,6 +198,7 @@ export default function Today() {
               proteinTarget: goal?.protein_g ?? null,
               entries: entries.length,
               hour: new Date().getHours(),
+              tipsOn: profile?.tips_enabled === true,
             })}
           />
         ) : null}

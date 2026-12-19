@@ -5,6 +5,7 @@ import { errorMessage } from '@/lib/errors';
 import { cancelFastingNotifications } from '@/lib/notifications';
 import { saveTextFile } from '@/lib/save-file';
 import { supabase } from '@/lib/supabase';
+import { cancelTipNotifications } from '@/lib/tips';
 
 // GDPR: the user can download everything the app stores about them and delete their account (board, Open
 // decisions: "GDPR consent + data export/delete (health data)", to do before any public launch). In-app deletion is
@@ -81,7 +82,8 @@ const DELETE_CONFIRM = 'delete my account';
 
 /**
  * Deletes the account and everything in it (the `delete-account` edge function), then clears what this device
- * keeps for the user (fasting reminders, shopping-list ticks) and signs out, which sends the app to sign-in.
+ * keeps for the user (fasting reminders, daily tips, shopping-list ticks) and signs out, which sends the app to
+ * sign-in.
  */
 export async function deleteMyAccount(): Promise<void> {
   const { error } = await supabase.functions.invoke('delete-account', { body: { confirm: DELETE_CONFIRM } });
@@ -95,6 +97,7 @@ export async function deleteMyAccount(): Promise<void> {
     throw new Error(errorMessage(error, 'Could not reach the server. Your account was not deleted.'));
   }
   await cancelFastingNotifications().catch(() => undefined);
+  await cancelTipNotifications().catch(() => undefined);
   const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
   await AsyncStorage.multiRemove(keys.filter((k) => k.startsWith('andlerfit:'))).catch(() => undefined);
   // The user is gone on the server, so only the local session is left to clear.

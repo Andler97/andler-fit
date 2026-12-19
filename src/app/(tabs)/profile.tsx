@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Card, ErrorNote, Screen, Sheet } from '@/components/kit';
+import { TipsCard } from '@/components/tips-card';
 import { deleteMyAccount, exportMyData } from '@/lib/account';
 import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -97,6 +98,7 @@ export default function Profile() {
           <View style={{ height: space.sm }} />
           <Button title="Weight log" variant="secondary" onPress={() => router.push('/weight')} />
         </Card>
+        <TipsCard />
         <Card style={{ marginBottom: space.md }}>
           <Text style={s.label}>Your data</Text>
           <Text style={s.body}>
@@ -129,7 +131,7 @@ export default function Profile() {
       <Sheet visible={deleteOpen} title="Delete your account?" onClose={() => !deleting && setDeleteOpen(false)}>
         <Text style={s.sheetText}>
           This deletes your account and everything in it: profile, goals, weigh-ins, food diary, favorites, fasting
-          settings and meal plans. It can’t be undone.
+          settings, meal plans and workouts. It can’t be undone.
         </Text>
         <Text style={s.sheetText}>
           Want a copy? Download your data first. Signing in again later starts a new, empty account.

@@ -28,6 +28,10 @@ export interface Profile {
   activity_level: ActivityLevel;
   locale: string;
   onboarded_at: string | null;
+  /** Daily healthy tip on this user's phones (0019; off until they switch it on). */
+  tips_enabled: boolean;
+  /** When the tip arrives, local time ('HH:MM:SS'). */
+  tips_time: string;
   created_at: string;
 }
 

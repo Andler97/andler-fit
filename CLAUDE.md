@@ -108,12 +108,13 @@ export + delete as a P1 chore before any public launch.
 | Fasting | ✅ web (2026-12-19, backend mocked): 16:8, 18:6, 20:4, OMAD and **Custom** (whole-hour eating window from 1 h to 12 h, i.e. 23:1 to 12:12; the pill shows the ratio; the app's bounds, the DB allows 30 min–23 h). Start time from a picker sheet (24 hours × quarter hours), no typed HH:MM. Save reads "Saved" until something changes (reminders follow Save only). "Your day" timeline (eating window, fasting window, ketosis checkpoint at fast start + 12 h), live from the form. Save → local notifications (start, end, `fasting-ketosis` at +12 h when "fasting starts" is on) not verified on any device; `fasting_logs` unused |
 | Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Since 2026-12-09 weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 and are fitted to the targets (second snack, next-best swaps, repeated day; ±7.5 % kcal, fat 18–35 %); dirty bulk says "Coming soon". Not yet seen in the app: a plan with a second snack or a repeated day, or a maintenance, lean-bulk or vegetarian plan. The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
 | Training (P2) | ✅ web (2026-12-19, backend mocked): **Training tab** (setup: 2–5 workouts a week, gear, level; the focus follows the goal), a weekly full-body plan built by rules from the curated library (not AI), this week's count, next up / pick another, history (tap for sets, delete). **Workout logger** (`/workout`): targets from last time, tick sets (a weighted set needs a weight), rest timer, hold/HIIT timers that chain rounds, a notification when the rest or hold ends with the logger off screen (scheduling tested with mocked modules only), swap for today, Finish → `log_workout` (payload checked in the mock), summary. **Personal bests**: a trophy on a set that beats the record (heaviest set, most reps or longest hold), "New best" with what it was in the summary, and an exercise **History** sheet (the record, a chart of each workout's top set, the latest workouts) from each logger card. The open workout lives on the phone until Finish. Migrations 0014–0018 applied. ⚠ The 65-exercise library is a draft Claude wrote, **not vetted**. Not on iPhone (haptics, keep-awake, number pads untested) |
+| Healthy tips (P3) | ✅ web (2026-12-19, backend mocked): **Profile → Daily tips** (off until switched on; switching on asks for notification permission), "Every day at 10:00" with the time sheet, today's tip, "not medical advice"; changes apply at once (rows checked in the mock). One local notification a day, 28 days queued and topped up at launch and on every return to the app (`src/lib/tips.ts`); a per-user deal so a day's tip is fixed and never the same category twice in a row (`src/lib/tips-core.ts`, `node docs/tips/check.mjs`). The Today coach's last line points to it while off. Migrations 0019–0020 applied (41 tips). ⚠ The tips are a draft Claude wrote, **not vetted**. Scheduling tested with mocked modules only (17 cases); never run on a device. Details and open decisions: `docs/tips/README.md` |
 | Themes (male / female) | ✅ web (2026-12-18, backend mocked in the browser): sign-in, onboarding (pills switch the theme live), Today, Fasting, design preview; `npx expo export` iOS + Android bundle. Earlier dark-only checks (2026-11-21) covered add-food, food detail + sheets, profile, edit goal. Not seen: the female theme on add-food, food detail, meal plans, quiz, shopping list, scan; anything on iPhone (incl. `Appearance.setColorScheme` turning alerts/keyboard light for women in Expo Go) |
 | Tracker motion | ✅ web: progress bars, rings and the fasting dial glide 0 → value on mount and to each new value, with sparks (male) or bubbles (female) off the tip; reduced motion jumps and shows none. Not on iPhone (frame rate untested) |
 | Fasting speedometer | ✅ web: 240° dial as long as the fast, hour ticks, the fat-burning zone from 12 h shaded, pointer + progress arc, readout (hours into the fast, or the eating window's time left). Live every 30 s and from unsaved form edits |
 | Mascots + coach | ✅ web: biker / bikeress (placeholder art) with idle breathing, a visor glint, poses (idle, wave, cheer, point) and a hop on tap; both on sign-in; a coach bubble on Today (today only), Fasting and the goal form, tap for the next line (`src/lib/coach.ts`). Not on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
-| GDPR export/delete | ✅ web (2026-12-19, backend mocked): Profile → Your data. **Download your data** reads every user table (`SOURCES` in `src/lib/account.ts`, 1,000-row pages) into one JSON file: the share sheet on phones (`expo-sharing`), a download on web; checked with 1,500 diary rows. **Delete account** (a sheet that says what goes) calls the `delete-account` edge function (user from the JWT, a confirm phrase; deletes the user's private custom foods, then the auth user, and every user table cascades), then cancels the fasting reminders, clears the device's `andlerfit:` keys and signs out locally. ⚠ The function is in the repo but **not deployed** (the deploy waits for the owner's OK); until it is, Delete account fails with an error and deletes nothing. Never run against a real account. GDPR consent (privacy policy, health-data consent) is still open |
+| GDPR export/delete | ✅ web (2026-12-19, backend mocked): Profile → Your data. **Download your data** reads every user table (`SOURCES` in `src/lib/account.ts`, 1,000-row pages) into one JSON file: the share sheet on phones (`expo-sharing`), a download on web; checked with 1,500 diary rows. **Delete account** (a sheet that says what goes) calls the `delete-account` edge function (user from the JWT, a confirm phrase; deletes the user's private custom foods, then the auth user, and every user table cascades), then cancels the fasting reminders and daily tips, clears the device's `andlerfit:` keys and signs out locally. ⚠ The function is in the repo but **not deployed** (the deploy waits for the owner's OK); until it is, Delete account fails with an error and deletes nothing. Never run against a real account. GDPR consent (privacy policy, health-data consent) is still open |
 
 **Known issues**
 - A tap on a diary entry opens add-food for its meal, like the rest of the card (owner, 2026-11-21); editing is
@@ -250,12 +251,17 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - `CameraView.onBarcodeScanned` fires many times per second; gate it with a ref, not state (`src/app/scan.tsx`).
 - Gesture handler 3 has no legacy `Swipeable`: use `react-native-gesture-handler/ReanimatedSwipeable` (in Expo Go
   with Reanimated 4). The root layout wraps the app in `GestureHandlerRootView`; keep it outermost.
-- Fasting reminders are scheduled on **Save**, not on toggle. Remote push (tips) doesn't work in Expo Go; it needs a dev build with push credentials (iOS: APNs → Apple Developer account).
+- Fasting reminders are scheduled on **Save**, not on toggle. Remote push doesn't work in Expo Go; it needs a dev build with push credentials (iOS: APNs → Apple Developer account), which is why daily tips are local notifications.
 - `syncFastingNotifications` (root layout, at launch and on every sign-in/out) keeps the device's reminders in line
   with the signed-in user's saved settings: it reschedules when the saved settings (kept as a signature under
   `andlerfit:fasting-reminders`) or the queued IDs don't match, cancels on sign-out or when reminders are off, never
   asks for permission and keeps the queue when offline. So reminders survive a reinstall or a new phone and stop for
   whoever signs out. Logic tested with mocked modules (2026-12-19); not yet run on a device.
+- Daily tips are one-off DATE notifications (`tip-YYYY-MM-DD`, channel `tips`), 28 days ahead, because each day
+  has its own text (a repeating trigger can't change it). `syncTipNotifications` (root layout: launch, sign-in/out,
+  every return to the foreground; Profile after a change) tops the queue up, rebuilds it when the time, time zone or
+  tip list changed, cancels on sign-out or when tips are off, never asks for permission and never touches the
+  fasting or workout IDs. A profile that failed to load leaves the queue alone (unknown isn't "off").
 - Fast Refresh after editing provider/client modules can log a bogus `useAuth must be used within an AuthProvider` on web; reload before treating it as a bug.
 
 ## Database
@@ -263,8 +269,12 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
   `0004_foods_upsert_key`, `0005_generic_foods_search`, `0006_rice_generics`, `0007_meal_plans`,
   `0008_rls_initplan_fk_indexes`, `0009_seed_w1`, `0010_seed_meal_plan_foods`, `0011_meal_plan_quiz_names`,
   `0012_user_plan_dish_names`, `0013_profiles_sex_male_female`, `0014_training`, `0015_seed_exercises`,
-  `0016_seed_exercises_dumbbells`, `0017_exercise_rep_ranges`, `0018_exercise_bests`). Apply in order.
+  `0016_seed_exercises_dumbbells`, `0017_exercise_rep_ranges`, `0018_exercise_bests`, `0019_tips`,
+  `0020_seed_tips`). Apply in order.
 - `profiles.sex` is `'male'`, `'female'` or null before onboarding (0013, validated; owner 2026-12-18: no "Other").
+- `profiles.tips_enabled` (default false) and `tips_time` (default 10:00, the phone's local time) hold the daily-tip
+  choice (0019). `tips` is the advice database: public read, written only by migrations from `docs/tips/tips.json`
+  (`build-tips-seed.mjs --write 00NN_<name>`; a removed tip is hidden, never deleted).
 - The Supabase MCP's database calls can time out for a while (2026-12-18: ~30 min, while `get_project` said
   `ACTIVE_HEALTHY`). Wait and retry; don't change anything to work around it.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
@@ -298,7 +308,7 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 profiles, goals (one active per user), weight_logs, foods, food_log_entries,
 fasting_settings, fasting_logs, meal_plan_foods, meal_plan_baselines, meal_plan_quiz, user_meal_plans,
 meal_plan_runs, exercises (the curated training library, public read), training_plans, workout_sessions,
-workout_sets, and a stub: push_tokens (tips, P3).
+workout_sets, tips (the advice database, public read), and a stub: push_tokens (a later server push for tips).
 
 ## AI work (P2+) — engineering constraints
 - Call models only from Supabase Edge Functions; the API key is a function secret, never in the app. Keep JWT
@@ -385,6 +395,7 @@ src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions
                     meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export),
                     training-core (plan builder, progression; pure), training (library, plan, history, draft, save),
                     workout-core (the open workout: ticks, timers, rests; pure),
+                    tips-core (which tip on which day, delivery times; pure), tips (load, settings, notifications),
                     account (data export, account deletion), save-file (+ .web: share sheet / download)
 src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
                     DatePickerSheet/TimePickerSheet/confirmAsync/useTween/ErrorNote; Pill is a radio for screen readers),
@@ -393,7 +404,8 @@ src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/Prog
                     fx/particles.tsx (sparks/bubbles), mascot.tsx + mascot-art.tsx (biker, bikeress),
                     coach.tsx (mascot + speech bubble), weight-chart.tsx, weight-card.tsx (Today),
                     weigh-in-sheet.tsx, training-setup.tsx (plan settings), workout-exercise.tsx (logger card),
-                    exercise-history.tsx (an exercise's record, chart and workouts), progress-chart.tsx
+                    exercise-history.tsx (an exercise's record, chart and workouts), progress-chart.tsx,
+                    tips-card.tsx (Profile → Daily tips)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
 supabase/functions  food-search, meal-plan (+ prompt.ts), delete-account, _shared/meal-plan-core.ts (Deno; excluded from the
@@ -403,6 +415,8 @@ docs/meal-plans/    meal-plan method, categories, baseline plans, approved foods
                     build prompt
 docs/training/      README (how plans, progression and the logger work), exercises.json (the library, DRAFT),
                     build-exercise-seed.mjs (checks it, writes seed migrations)
+docs/tips/          README (daily tips), tips.json (the advice, DRAFT), build-tips-seed.mjs (checks it, writes seed
+                    migrations), check.mjs (the deal, delivery times, queue upkeep)
 ```
 
 ## Do NOT touch

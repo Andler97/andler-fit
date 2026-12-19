@@ -18,7 +18,7 @@ const TODAY_TIPS: CoachLine[] = [
   { id: 'tip.water', text: 'A glass of water before each meal: an easy win with zero calories.', pose: 'idle' },
 ];
 
-/** The diary for today. */
+/** The diary for today. `tipsOn`: whether the user gets the daily tip (off: the last line points to it). */
 export function todayLines({
   kcal,
   target,
@@ -26,6 +26,7 @@ export function todayLines({
   proteinTarget,
   entries,
   hour,
+  tipsOn = true,
 }: {
   kcal: number;
   target: number | null;
@@ -33,6 +34,7 @@ export function todayLines({
   proteinTarget: number | null;
   entries: number;
   hour: number;
+  tipsOn?: boolean;
 }): CoachLine[] {
   const lines: CoachLine[] = [];
   if (!target) {
@@ -83,7 +85,10 @@ export function todayLines({
       );
     }
   }
-  return [...lines, ...TODAY_TIPS];
+  const discover: CoachLine[] = tipsOn
+    ? []
+    : [{ id: 'tip.dailyTips', text: 'Want a health tip a day? Switch on Daily tips in Profile.', pose: 'point' }];
+  return [...lines, ...TODAY_TIPS, ...discover];
 }
 
 const FASTING_TIPS: CoachLine[] = [

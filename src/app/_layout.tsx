@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import {
   DarkTheme,
   DefaultTheme,
@@ -18,6 +18,7 @@ import { ThemeProvider, useTheme } from '@/providers/theme';
 import { themes, type AppTheme, type ThemeName } from '@/lib/theme';
 // Importing it registers the foreground notification handler at startup.
 import { cancelWorkoutAlert, syncFastingNotifications } from '@/lib/notifications';
+import { syncTipNotifications } from '@/lib/tips';
 
 // Navigation chrome (tab bar, screen and modal backgrounds) from the theme tokens, so nothing flashes.
 function navTheme(t: AppTheme): Theme {
@@ -54,6 +55,22 @@ function InitialLayout() {
     syncFastingNotifications(uid).catch(() => undefined);
     if (!uid) cancelWorkoutAlert();
   }, [uid, loading]);
+
+  // Daily tips too, and the queue is topped up each time the app comes back (it holds a few weeks). A profile that
+  // couldn't load says nothing about the choice, so what's queued stays.
+  const profileKnown = profile != null;
+  const tipsOn = profile?.tips_enabled === true;
+  const tipsTime = profile?.tips_time ?? null;
+  useEffect(() => {
+    if (loading || (uid && !profileKnown)) return;
+    const sync = () =>
+      syncTipNotifications(uid, uid && tipsTime ? { enabled: tipsOn, time: tipsTime } : null).catch(() => undefined);
+    sync();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') sync();
+    });
+    return () => sub.remove();
+  }, [uid, loading, profileKnown, tipsOn, tipsTime]);
 
   useEffect(() => {
     if (loading || profileError) return;
