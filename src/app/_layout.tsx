@@ -16,8 +16,8 @@ import { ErrorNote } from '@/components/kit';
 import { AuthProvider, useAuth } from '@/providers/auth';
 import { ThemeProvider, useTheme } from '@/providers/theme';
 import { themes, type AppTheme, type ThemeName } from '@/lib/theme';
-// Registers the foreground notification handler at startup.
-import '@/lib/notifications';
+// Importing it registers the foreground notification handler at startup.
+import { syncFastingNotifications } from '@/lib/notifications';
 
 // Navigation chrome (tab bar, screen and modal backgrounds) from the theme tokens, so nothing flashes.
 function navTheme(t: AppTheme): Theme {
@@ -45,6 +45,13 @@ function InitialLayout() {
   const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
+  const uid = session?.user.id ?? null;
+
+  // Fasting reminders follow whoever is signed in (and stop on sign-out).
+  useEffect(() => {
+    if (loading) return;
+    syncFastingNotifications(uid).catch(() => undefined);
+  }, [uid, loading]);
 
   useEffect(() => {
     if (loading || profileError) return;

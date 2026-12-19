@@ -150,8 +150,6 @@ export + delete as a P1 chore before any public launch.
   lands on the meal card. Every card/+/entry tap goes through `pressMeal`, which ignores presses within 500 ms of
   swipe activity and, while a Delete is showing, only closes it. Keep new tap targets in the card on that path.
 - The Apple button shows on iOS and fails in Expo Go.
-- Signing out leaves the fasting reminders scheduled on the device (they're cancelled only when Fasting is saved
-  with reminders off, or the account is deleted), so the next person to sign in there still gets them.
 - Meal plans still say "Coming soon" to heavy users at the kcal floor (`baselineFits` before the quiz, `unsupported`
   / `targets` from the function): protein is 1.8–2.2 g/kg of current weight, which W1 can't fit into 1,200–1,500 kcal
   (e.g. 150 g at 1,200). About 5 % of weight-loss body types; changing the protein basis is the owner's call
@@ -246,6 +244,11 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - Gesture handler 3 has no legacy `Swipeable`: use `react-native-gesture-handler/ReanimatedSwipeable` (in Expo Go
   with Reanimated 4). The root layout wraps the app in `GestureHandlerRootView`; keep it outermost.
 - Fasting reminders are scheduled on **Save**, not on toggle. Remote push (tips) doesn't work in Expo Go; it needs a dev build with push credentials (iOS: APNs → Apple Developer account).
+- `syncFastingNotifications` (root layout, at launch and on every sign-in/out) keeps the device's reminders in line
+  with the signed-in user's saved settings: it reschedules when the saved settings (kept as a signature under
+  `andlerfit:fasting-reminders`) or the queued IDs don't match, cancels on sign-out or when reminders are off, never
+  asks for permission and keeps the queue when offline. So reminders survive a reinstall or a new phone and stop for
+  whoever signs out. Logic tested with mocked modules (2026-12-19); not yet run on a device.
 - Fast Refresh after editing provider/client modules can log a bogus `useAuth must be used within an AuthProvider` on web; reload before treating it as a bug.
 
 ## Database

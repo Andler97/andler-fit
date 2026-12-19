@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { fastingTimes, parseHHMM, type Clock } from '@/lib/fasting';
+import { supabase } from '@/lib/supabase';
 import type { FastingSettings } from '@/types/db';
 
 // Imported from the root layout so it is registered before any notification can arrive.
@@ -17,6 +19,11 @@ const FASTING_START_ID = 'fasting-window-start';
 const FASTING_END_ID = 'fasting-window-end';
 const FASTING_KETOSIS_ID = 'fasting-ketosis';
 const FASTING_CHANNEL_ID = 'fasting';
+/** The settings (and user) this device's reminders were last scheduled from; see `syncFastingNotifications`. */
+const SCHEDULED_KEY = 'andlerfit:fasting-reminders';
+
+const signature = (s: FastingSettings) =>
+  JSON.stringify([s.user_id, s.enabled, s.eating_window_start, s.eating_window_minutes, s.notify_start, s.notify_end]);
 
 export type ScheduleResult = 'scheduled' | 'disabled' | 'denied' | 'unsupported';
 
@@ -44,6 +51,31 @@ export async function cancelFastingNotifications(): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(FASTING_START_ID).catch(() => undefined);
   await Notifications.cancelScheduledNotificationAsync(FASTING_END_ID).catch(() => undefined);
   await Notifications.cancelScheduledNotificationAsync(FASTING_KETOSIS_ID).catch(() => undefined);
+  await AsyncStorage.removeItem(SCHEDULED_KEY).catch(() => undefined);
+}
+
+/**
+ * Brings this device's fasting reminders in line with the signed-in user's saved settings (null: signed out, so
+ * none). Runs at launch and on every sign-in and sign-out, so reminders come back after a reinstall, on a new
+ * phone or after signing out and in, and stop for whoever signs out. It never asks for permission (only Save
+ * does), and keeps what's scheduled when the settings can't be read (offline).
+ */
+export async function syncFastingNotifications(uid: string | null): Promise<void> {
+  if (Platform.OS === 'web') return;
+  if (!uid) return cancelFastingNotifications();
+  const { data, error } = await supabase.from('fasting_settings').select('*').eq('user_id', uid).maybeSingle();
+  if (error) return;
+  const settings = data as FastingSettings | null;
+  if (!settings?.enabled || (!settings.notify_start && !settings.notify_end)) return cancelFastingNotifications();
+  if (!(await Notifications.getPermissionsAsync()).granted) return;
+  const [stored, queued] = await Promise.all([
+    AsyncStorage.getItem(SCHEDULED_KEY),
+    Notifications.getAllScheduledNotificationsAsync(),
+  ]);
+  const ids = new Set(queued.map((n) => n.identifier));
+  const expected = [settings.notify_start ? FASTING_START_ID : null, settings.notify_end ? FASTING_END_ID : null];
+  if (stored === signature(settings) && expected.every((id) => id == null || ids.has(id))) return;
+  await scheduleFastingNotifications(settings);
 }
 
 export async function scheduleFastingNotifications(settings: FastingSettings): Promise<ScheduleResult> {
@@ -87,6 +119,8 @@ export async function scheduleFastingNotifications(settings: FastingSettings): P
       });
     }
   }
+
+  await AsyncStorage.setItem(SCHEDULED_KEY, signature(settings)).catch(() => undefined);
 
   if (__DEV__) {
     const queued = await Notifications.getAllScheduledNotificationsAsync();
