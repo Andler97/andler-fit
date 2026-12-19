@@ -112,7 +112,7 @@ export + delete as a P1 chore before any public launch.
 | Fasting speedometer | ✅ web: 240° dial as long as the fast, hour ticks, the fat-burning zone from 12 h shaded, pointer + progress arc, readout (hours into the fast, or the eating window's time left). Live every 30 s and from unsaved form edits |
 | Mascots + coach | ✅ web: biker / bikeress (placeholder art) with idle breathing, a visor glint, poses (idle, wave, cheer, point) and a hop on tap; both on sign-in; a coach bubble on Today (today only), Fasting and the goal form, tap for the next line (`src/lib/coach.ts`). Not on iPhone |
 | i18n / units | ❌ English strings hard-coded; metric only (`profiles.locale`/`unit_system` exist, unused) |
-| GDPR export/delete | ❌ not started |
+| GDPR export/delete | ✅ web (2026-12-19, backend mocked): Profile → Your data. **Download your data** reads every user table (`SOURCES` in `src/lib/account.ts`, 1,000-row pages) into one JSON file: the share sheet on phones (`expo-sharing`), a download on web; checked with 1,500 diary rows. **Delete account** (a sheet that says what goes) calls the `delete-account` edge function (user from the JWT, a confirm phrase; deletes the user's private custom foods, then the auth user, and every user table cascades), then cancels the fasting reminders, clears the device's `andlerfit:` keys and signs out locally. ⚠ The function is in the repo but **not deployed** (the deploy waits for the owner's OK); until it is, Delete account fails with an error and deletes nothing. Never run against a real account. GDPR consent (privacy policy, health-data consent) is still open |
 
 **Known issues**
 - A tap on a diary entry opens add-food for its meal, like the rest of the card (owner, 2026-11-21); editing is
@@ -150,6 +150,8 @@ export + delete as a P1 chore before any public launch.
   lands on the meal card. Every card/+/entry tap goes through `pressMeal`, which ignores presses within 500 ms of
   swipe activity and, while a Delete is showing, only closes it. Keep new tap targets in the card on that path.
 - The Apple button shows on iOS and fails in Expo Go.
+- Signing out leaves the fasting reminders scheduled on the device (they're cancelled only when Fasting is saved
+  with reminders off, or the account is deleted), so the next person to sign in there still gets them.
 - Meal plans still say "Coming soon" to heavy users at the kcal floor (`baselineFits` before the quiz, `unsupported`
   / `targets` from the function): protein is 1.8–2.2 g/kg of current weight, which W1 can't fit into 1,200–1,500 kcal
   (e.g. 150 g at 1,200). About 5 % of weight-loss body types; changing the protein basis is the owner's call
@@ -166,7 +168,8 @@ export + delete as a P1 chore before any public launch.
 - Backend: Supabase (Postgres + RLS, Auth, Edge Functions). Project ref `kwwmliqibpgyolehatmw`, org "Andler Test", region eu-central-1.
 - Food data: USDA FoodData Central (generic foods) + Open Food Facts (packaged foods, barcodes), both via the
   `food-search` edge function. UI extras: `react-native-svg` (rings, dial, mascots), `@expo/vector-icons`
-  (Ionicons), `react-native-reanimated` (tweens, particles, mascot poses, all on the UI thread); all in Expo Go.
+  (Ionicons), `react-native-reanimated` (tweens, particles, mascot poses, all on the UI thread), `expo-file-system` +
+  `expo-sharing` (the data export's file and share sheet); all in Expo Go.
 - Effects: no effects library on purpose. Sparks and bubbles are a small Reanimated particle pool
   (`src/components/fx/particles.tsx`) that runs in Expo Go and on web. If effects outgrow it, `@shopify/react-native-skia`
   (in Expo Go; web needs CanvasKit WASM loaded first) or `lottie-react-native` with free LottieFiles animations
@@ -254,6 +257,8 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
 - The Supabase MCP's database calls can time out for a while (2026-12-18: ~30 min, while `get_project` said
   `ACTIVE_HEALTHY`). Wait and retry; don't change anything to work around it.
 - Every user table has RLS: a row is visible/writable only to `auth.uid() = user_id` (profiles key on `id`). A trigger creates the `profiles` row on sign-up.
+- **A new user table** needs `references auth.users(id) on delete cascade` (account deletion relies on it) and a line in
+  `SOURCES` (`src/lib/account.ts`), or the data export leaves it out.
 - `foods`: public read of the USDA/OFF cache rows; clients may only write their own `custom` foods. Cache writes go
   through the service-role `food-search` edge function, never the client. Diary entries still snapshot macros, and
   now also carry `food_id`, `servings` and `serving_label`.
@@ -346,7 +351,8 @@ src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions
                     notifications, dates (local ISO days, relative day labels), theme (both palettes, particle
                     colors, mascot colors), coach (what the mascots say), weight (daily weigh-ins, trend, pace,
                     load/log/delete),
-                    meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export)
+                    meal-plans (load, generate/rescale, log meal, shopping list), meal-plan-core (re-export),
+                    account (data export, account deletion), save-file (+ .web: share sheet / download)
 src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
                     DatePickerSheet/TimePickerSheet/confirmAsync/useTween/ErrorNote; Pill is a radio for screen readers),
                     goal-form.tsx (onboarding + edit goal, live targets, protein per kg), food-form.tsx (amount,
@@ -356,7 +362,7 @@ src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/Prog
                     weigh-in-sheet.tsx
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
-supabase/functions  food-search, meal-plan (+ prompt.ts), _shared/meal-plan-core.ts (Deno; excluded from the
+supabase/functions  food-search, meal-plan (+ prompt.ts), delete-account, _shared/meal-plan-core.ts (Deno; excluded from the
                     app tsconfig)
 docs/SETUP.md       run / OAuth / builds
 docs/meal-plans/    meal-plan method, categories, baseline plans, approved foods, seed builders, checkers,

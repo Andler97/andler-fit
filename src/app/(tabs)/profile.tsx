@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Button, Card, ErrorNote, Screen } from '@/components/kit';
+import { Button, Card, ErrorNote, Screen, Sheet } from '@/components/kit';
+import { deleteMyAccount, exportMyData } from '@/lib/account';
 import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
@@ -15,6 +16,11 @@ export default function Profile() {
   const router = useRouter();
   const [goal, setGoal] = useState<Goal | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const uid = session?.user.id;
   const load = useCallback(async () => {
@@ -33,6 +39,32 @@ export default function Profile() {
       load();
     }, [load]),
   );
+
+  const download = async () => {
+    if (!session || exporting) return;
+    setExporting(true);
+    setExportNote(null);
+    try {
+      const n = await exportMyData(session);
+      setExportNote({ ok: true, text: `Exported ${n.toLocaleString('en-US')} records as JSON.` });
+    } catch (e) {
+      setExportNote({ ok: false, text: errorMessage(e, 'Could not export your data.') });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteMyAccount(); // signs out: the gate takes over and this screen unmounts
+    } catch (e) {
+      setDeleting(false);
+      setDeleteError(errorMessage(e, 'Your account could not be deleted. Please try again.'));
+    }
+  };
 
   const goalLabel =
     goal?.goal_type === 'lose_weight'
@@ -65,6 +97,28 @@ export default function Profile() {
           <View style={{ height: space.sm }} />
           <Button title="Weight log" variant="secondary" onPress={() => router.push('/weight')} />
         </Card>
+        <Card style={{ marginBottom: space.md }}>
+          <Text style={s.label}>Your data</Text>
+          <Text style={s.body}>
+            Download a copy of everything you’ve logged here, or delete your account and all of it.
+          </Text>
+          <Button title="Download your data" variant="secondary" loading={exporting} onPress={download} />
+          {exportNote ? (
+            <Text style={[s.note, !exportNote.ok && s.noteError]} accessibilityLiveRegion="polite">
+              {exportNote.text}
+            </Text>
+          ) : null}
+          <Pressable
+            onPress={() => {
+              setDeleteError(null);
+              setDeleteOpen(true);
+            }}
+            accessibilityRole="button"
+            style={({ pressed }) => [s.deleteLink, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={s.deleteText}>Delete account</Text>
+          </Pressable>
+        </Card>
         {__DEV__ ? (
           <View style={{ marginBottom: space.md }}>
             <Button title="Design preview (dev)" variant="secondary" onPress={() => router.push('/design-preview')} />
@@ -72,6 +126,19 @@ export default function Profile() {
         ) : null}
         <Button title="Sign out" variant="danger" onPress={signOut} />
       </ScrollView>
+      <Sheet visible={deleteOpen} title="Delete your account?" onClose={() => !deleting && setDeleteOpen(false)}>
+        <Text style={s.sheetText}>
+          This deletes your account and everything in it: profile, goals, weigh-ins, food diary, favorites, fasting
+          settings and meal plans. It can’t be undone.
+        </Text>
+        <Text style={s.sheetText}>
+          Want a copy? Download your data first. Signing in again later starts a new, empty account.
+        </Text>
+        {deleteError ? <Text style={[s.note, s.noteError, { marginTop: 0, marginBottom: space.sm }]}>{deleteError}</Text> : null}
+        <Button title="Delete my account" variant="danger" loading={deleting} onPress={deleteAccount} />
+        <View style={{ height: space.sm }} />
+        <Button title="Keep my account" variant="secondary" disabled={deleting} onPress={() => setDeleteOpen(false)} />
+      </Sheet>
     </Screen>
   );
 }
@@ -81,4 +148,10 @@ const useStyles = makeStyles(({ colors }) => ({
   label: { fontSize: 13, color: colors.muted },
   value: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 4 },
   sub: { fontSize: 14, color: colors.muted, marginTop: 6 },
+  body: { fontSize: 15, lineHeight: 21, color: colors.text, marginTop: 4, marginBottom: space.md },
+  note: { fontSize: 13, lineHeight: 18, color: colors.muted, marginTop: space.sm },
+  noteError: { color: colors.danger },
+  deleteLink: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: space.md, marginTop: space.sm },
+  deleteText: { fontSize: 15, fontWeight: '700', color: colors.danger },
+  sheetText: { fontSize: 15, lineHeight: 22, color: colors.text, marginBottom: space.md },
 }));
