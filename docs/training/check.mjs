@@ -219,6 +219,45 @@ test('the ping for a countdown left running in the background', () => {
   const all = draft([hold({ sets: [set({ seconds: '30', done: true })] })]);
   assert.equal(W.workoutAlert({ ...all, rest: { endsAt: 9000, total: 30, from: 0 } }, name), null); // nothing left
 });
+test('which record an exercise keeps', () => {
+  assert.equal(T.recordKind(ex('goblet-squat')), 'weight');
+  assert.equal(T.recordKind(ex('push-up')), 'reps');
+  assert.equal(T.recordKind(ex('plank')), 'seconds');
+  assert.equal(T.recordKind(ex('burpees')), null); // intervals: the plan sets the time
+  const bests = { heaviest: { weight: 18, reps: 8, on: '2026-12-01' }, mostReps: null, longest: null, sessions: 4, firstOn: '2026-11-02' };
+  assert.deepEqual(T.bestFor(ex('goblet-squat'), bests), { kind: 'weight', weight: 18, reps: 8, on: '2026-12-01' });
+  assert.equal(T.bestFor(ex('push-up'), bests), null);
+  assert.equal(T.bestText({ kind: 'reps', reps: 12, on: '' }, true), '12 reps a side');
+  assert.equal(T.sessionTop('weight', [S(12, 16), S(8, 18)]), 18);
+  assert.equal(T.sessionTop('reps', [S(14), S(20, 10)]), 14); // weighted sets don't count as bodyweight reps
+});
+test('new bests: beat the record, then the sets before it today', () => {
+  const best = { kind: 'weight', weight: 16, reps: 12, on: '2026-12-12' };
+  const sets = [
+    set({ weight: '16', reps: '12', done: true }), // ties the record
+    set({ weight: '18', reps: '8', done: true }), // heavier
+    set({ weight: '18', reps: '8', done: true }), // ties today's
+    set({ weight: '18', reps: '9', done: false }), // not ticked
+  ];
+  assert.deepEqual(W.recordSets({ best, sets }), [false, true, false, false]);
+  assert.deepEqual(W.recordSets({ best: null, sets }), [false, false, false, false]); // first time: nothing to beat
+  assert.deepEqual(W.recordSets({ sets }), [false, false, false, false]); // a draft from before bests
+  assert.deepEqual(W.recordSets({ best, sets: [set({ weight: '16,04', reps: '12', done: true })] }), [false]); // 16.0 as saved
+  const reps = { kind: 'reps', reps: 12, on: '' };
+  assert.deepEqual(W.recordSets({ best: reps, sets: [set({ reps: '13', done: true }), set({ reps: '14', done: true })] }), [true, true]);
+  const hold = { kind: 'seconds', seconds: 45, on: '' };
+  assert.deepEqual(W.recordSets({ best: hold, sets: [set({ seconds: '45', done: true }), set({ seconds: '50', done: true })] }), [false, true]);
+  // The summary's line: today's last record set, and the record it beat.
+  assert.deepEqual(W.newBest({ best, sets }), {
+    now: { kind: 'weight', weight: 18, reps: 8, on: '' },
+    was: best,
+  });
+  assert.equal(W.newBest({ best, sets: sets.slice(0, 1) }), null);
+  // The card shows the record only when last time's sets don't.
+  assert.equal(T.bestIn(best, [S(12, 16), S(11, 16)]), true);
+  assert.equal(T.bestIn(best, [S(11, 16)]), false);
+  assert.equal(T.bestIn(reps, [S(12, 10)]), false); // 12 reps with a weight isn't the bodyweight record
+});
 test('saved sets and the finish time', () => {
   const it = item({ loaded: true, sets: [set({ reps: '10', weight: '16,25', done: true }), set({ reps: '0', done: true })] });
   assert.deepEqual(W.doneSets(it), [{ set_number: 1, reps: 10, seconds: null, weight_kg: 16.3 }]);

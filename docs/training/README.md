@@ -42,6 +42,23 @@ the range on every set, then +2 kg dumbbells / +2.5 kg plates); bodyweight → +
 ("ready for Decline push-up") the user can swap in; holds and intervals → +5 s once every set lasted the full time,
 capped at 30 s over the base. First time with a weight: "pick a weight that leaves 2–3 reps in the tank".
 
+## Personal bests and history (board: training that "tracks history")
+
+- **The record** an exercise keeps (`recordKind` in training-core): its heaviest set (more weight, or as much for more
+  reps) when it's done with weights; the most reps in a set without weight; the longest hold. Intervals keep none: the
+  plan sets their work time, so longer isn't better. Per side for one-sided moves.
+- **Where it comes from**: `exercise_bests(p_exercise_ids)` (0018) over every logged set, with the day each best was
+  first reached, the number of workouts and the first one's day. Nothing is stored: deleting a workout from history
+  changes the bests with it.
+- **In the logger**: the record before today rides with the open workout (`best` on each item). A ticked set that beats
+  it, or beats an earlier set today that did, gets a trophy in place of its number, a success buzz, and the card a "New
+  best" tag (`recordSets` in workout-core). Nothing to beat the first time. The card shows "Best, 13 Dec: 16 kg × 12"
+  unless last time's sets already show it. The summary tags the exercise "New best" with what it was ("18 kg × 12, up
+  from 16 kg × 12"), and the mascot says so.
+- **History sheet** (History on each card): the record and its day, workouts since the first, a chart of each
+  workout's top value (heaviest weight, most reps or longest hold; drag to read one), and the latest 20 workouts with
+  their sets, the one that set the record tagged Best. Today's sets join it once the workout is finished.
+
 ## The workout logger (`src/app/workout.tsx`, logic in `src/lib/workout-core.ts`)
 
 - The workout in progress is a draft in AsyncStorage (`andlerfit:workout:<uid>`), saved 300 ms after each change, on
@@ -67,19 +84,22 @@ capped at 30 s over the base. First time with a weight: "pick a weight that leav
   starts, so a retried save can't log it twice). A workout left open more than 30 minutes after its last set ends a
   minute after that set. Then a summary: time, sets, exercises up on last time.
 
-## Data (migrations 0014–0017)
+## Data (migrations 0014–0018)
 
 `exercises` gained slug, pattern, mode, secondary_muscles, gear, unilateral, rank (0014) and reps_low/reps_high (0017);
 `training_plans` (one row per user), `workout_sessions`, `workout_sets` (own-row RLS; a set must belong to the user's
 own session; `exercise_id` must exist in the library). RPCs (security invoker): `log_workout(p_session, p_sets)`,
-`last_sets(p_exercise_ids)`. All three tables cascade on account deletion and are in the data export.
+`last_sets(p_exercise_ids)`, `exercise_bests(p_exercise_ids)` (0018). An exercise's history is a plain query:
+sessions with an inner-joined `workout_sets` filtered to the exercise. All three tables cascade on account deletion and
+are in the data export.
 
 ## Checks
 
 `node docs/training/check.mjs` (run it after changing the rules or the library): every focus × level × 2–5 days ×
 128 gear sets × 3 blocks gives full-body workouts with a pull, nothing above the level or outside the gear, no
 exercise twice, 25–50 minutes, own rep ranges kept and timed moves varied; plus progression and logger cases (ticks,
-weight carry-over, timers, time away, rests, the background ping's time and text, saved sets, finish time). The screens
+weight carry-over, timers, time away, rests, the background ping's time and text, records and new bests, saved sets,
+finish time). `exercise_bests` was checked against sample rows in SQL before it was applied. The screens
 were checked on web with a mocked backend; nothing on a phone yet (the background ping only exists on a phone: its
 scheduling was tested with mocked modules).
 
@@ -89,5 +109,7 @@ scheduling was tested with mocked modules).
 - AI assembly (board: "AI assembles and progresses programs"): not built; the rules plan above is the fallback it
   would build on.
 - A sound when a rest or hold ends with the logger on screen (`expo-audio`, in Expo Go): not built; the phone buzzes.
+- An exercise's history opens from the logger only; the Training tab's history sheet lists sets without a way into
+  it (a second sheet over a sheet needs checking on the iPhone first).
 - Whether the logger should ask for notification permission (say, once at the first workout) so the background ping
   works for people who never turned on Fasting reminders. It doesn't ask today: iOS shows its prompt only once.

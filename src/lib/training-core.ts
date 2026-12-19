@@ -449,6 +449,73 @@ export function beatLastTime(today: LoggedSet[], last: LoggedSet[] | null): bool
   return a.reps > b.reps;
 }
 
+// ---------- personal bests ----------
+
+/** One exercise's bests over every logged set (`exercise_bests` RPC), each with the day it was first reached. */
+export interface Bests {
+  heaviest: { weight: number; reps: number; on: string } | null;
+  /** Without weight. */
+  mostReps: { reps: number; on: string } | null;
+  longest: { seconds: number; on: string } | null;
+  /** Workouts that had the exercise, and the first one's day. */
+  sessions: number;
+  firstOn: string | null;
+}
+
+export type RecordKind = 'weight' | 'reps' | 'seconds';
+
+/**
+ * The record an exercise keeps: its heaviest set (most reps at the top weight) when it's done with weights, else the
+ * most reps in a set, or the longest hold. Intervals keep none: the plan sets their work time, so longer isn't better.
+ */
+export function recordKind(e: Pick<Exercise, 'mode' | 'pattern' | 'gear'>): RecordKind | null {
+  if (e.pattern === 'conditioning') return null;
+  if (e.mode === 'seconds') return 'seconds';
+  return isLoaded(e) ? 'weight' : 'reps';
+}
+
+/** A record to beat, kept with the workout in progress. */
+export type Best =
+  | { kind: 'weight'; weight: number; reps: number; on: string }
+  | { kind: 'reps'; reps: number; on: string }
+  | { kind: 'seconds'; seconds: number; on: string };
+
+/** The exercise's record from its bests; null when there's nothing to beat yet. */
+export function bestFor(e: Pick<Exercise, 'mode' | 'pattern' | 'gear'>, b: Bests | null | undefined): Best | null {
+  const kind = recordKind(e);
+  if (!b || !kind) return null;
+  if (kind === 'weight') return b.heaviest ? { kind, ...b.heaviest } : null;
+  if (kind === 'reps') return b.mostReps ? { kind, ...b.mostReps } : null;
+  return b.longest ? { kind, ...b.longest } : null;
+}
+
+/** "18 kg × 10", "22 reps a side", "75 s". */
+export function bestText(best: Best, unilateral: boolean): string {
+  const side = unilateral ? ' a side' : '';
+  if (best.kind === 'weight') return `${fmtKg(best.weight)} kg × ${best.reps}${side}`;
+  if (best.kind === 'reps') return `${best.reps} ${best.reps === 1 ? 'rep' : 'reps'}${side}`;
+  return `${best.seconds} s${side}`;
+}
+
+/** Is the record one of these sets (last time's, say)? Then there's no need to show it again. */
+export function bestIn(best: Best, sets: LoggedSet[] | null): boolean {
+  return (sets ?? []).some((x) =>
+    best.kind === 'weight'
+      ? x.weight_kg === best.weight && x.reps === best.reps
+      : best.kind === 'reps'
+        ? !x.weight_kg && x.reps === best.reps
+        : x.seconds === best.seconds,
+  );
+}
+
+/** A workout's top value for the progress chart: its heaviest weight, most reps without weight, or longest hold. */
+export function sessionTop(kind: RecordKind, sets: LoggedSet[]): number | null {
+  const values = sets
+    .map((x) => (kind === 'weight' ? x.weight_kg : kind === 'reps' ? ((x.weight_kg ?? 0) > 0 ? null : x.reps) : x.seconds))
+    .filter((v): v is number => v != null && v > 0);
+  return values.length ? Math.max(...values) : null;
+}
+
 /** "3 × 8–12", "3 × 10–12 a side", "4 × 30 s", "2 × 30 s a side". */
 export function rxText(e: Exercise, rx: Prescription): string {
   const side = e.unilateral ? ' a side' : '';

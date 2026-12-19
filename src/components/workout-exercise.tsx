@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Card, IconButton, Ionicons } from '@/components/kit';
 import { MONTHS, fromISODate } from '@/lib/dates';
-import { fmtKg, rxText, type Block, type Exercise, type LoggedSet } from '@/lib/training-core';
+import { bestIn, bestText, fmtKg, rxText, type Block, type Exercise, type LoggedSet } from '@/lib/training-core';
 import { isTimed, MAX_SETS, timerPhase, type DraftItem, type Missing, type RunningTimer } from '@/lib/workout-core';
 import { radius, space } from '@/lib/theme';
 import { makeStyles, useTheme } from '@/providers/theme';
@@ -40,8 +40,9 @@ const MISSING_TEXT: Record<Missing, string> = {
 };
 
 /**
- * One exercise of the workout in progress: what to do and why (last time, today's target), how to do it, and a row
- * per set to type the weight and reps (or run the hold/interval timer) and tick it off.
+ * One exercise of the workout in progress: what to do and why (last time, the best, today's target), how to do it,
+ * its history, and a row per set to type the weight and reps (or run the hold/interval timer) and tick it off. A set
+ * that beats the best gets a trophy.
  */
 export function WorkoutExercise({
   index,
@@ -54,6 +55,7 @@ export function WorkoutExercise({
   missing,
   error,
   canSwap,
+  records,
   onEdit,
   onTick,
   onStart,
@@ -61,6 +63,7 @@ export function WorkoutExercise({
   onAdd,
   onRemove,
   onSwap,
+  onHistory,
 }: {
   index: number;
   count: number;
@@ -74,6 +77,8 @@ export function WorkoutExercise({
   missing: { set: number; field: Missing } | null;
   error: string | null;
   canSwap: boolean;
+  /** Per set: a new best (`recordSets`). */
+  records: boolean[];
   onEdit: (set: number, field: 'weight' | 'reps' | 'seconds', value: string) => void;
   onTick: (set: number) => void;
   onStart: (set: number) => void;
@@ -81,6 +86,7 @@ export function WorkoutExercise({
   onAdd: () => void;
   onRemove: () => void;
   onSwap: () => void;
+  onHistory: () => void;
 }) {
   const { colors } = useTheme();
   const s = useStyles();
@@ -90,6 +96,9 @@ export function WorkoutExercise({
   const complete = done === item.sets.length;
   const lastSet = item.sets[item.sets.length - 1];
   const name = exercise.name;
+  const newBest = records.some(Boolean);
+  // The record line, unless last time's sets show it already.
+  const best = item.best && !bestIn(item.best, item.lastSets) ? item.best : null;
 
   return (
     <Card style={s.card}>
@@ -97,20 +106,28 @@ export function WorkoutExercise({
         <Text style={s.block}>
           {BLOCK_LABEL[item.block]} · {index + 1} of {count}
         </Text>
-        {complete ? (
-          <View style={s.doneTag} accessibilityLabel="All sets done">
-            <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-            <Text style={s.doneTagText}>Done</Text>
-          </View>
-        ) : canSwap ? (
-          <IconButton
-            icon="swap-horizontal"
-            variant="light"
-            size={34}
-            label={`Swap ${name} for today`}
-            onPress={onSwap}
-          />
-        ) : null}
+        <View style={s.tags}>
+          {newBest ? (
+            <View style={s.doneTag} accessibilityLabel="New best today">
+              <Ionicons name="trophy" size={15} color={colors.primary} />
+              <Text style={s.doneTagText}>New best</Text>
+            </View>
+          ) : null}
+          {complete ? (
+            <View style={s.doneTag} accessibilityLabel="All sets done">
+              <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+              <Text style={s.doneTagText}>Done</Text>
+            </View>
+          ) : canSwap ? (
+            <IconButton
+              icon="swap-horizontal"
+              variant="light"
+              size={34}
+              label={`Swap ${name} for today`}
+              onPress={onSwap}
+            />
+          ) : null}
+        </View>
       </View>
       <Text style={s.name}>{name}</Text>
       <Text style={s.meta}>
@@ -128,6 +145,12 @@ export function WorkoutExercise({
           Last time, {shortDay(item.last.on)}: <Text style={s.lastStrong}>{item.last.summary}</Text>
         </Text>
       ) : null}
+      {best ? (
+        <Text style={s.bestLine}>
+          <Ionicons name="trophy" size={13} color={colors.muted} /> Best, {shortDay(best.on)}:{' '}
+          <Text style={s.lastStrong}>{bestText(best, item.unilateral)}</Text>
+        </Text>
+      ) : null}
       {item.target.note ? (
         <View style={s.targetRow}>
           <Ionicons name="trending-up" size={16} color={colors.primary} style={{ marginTop: 1 }} />
@@ -135,17 +158,29 @@ export function WorkoutExercise({
         </View>
       ) : null}
 
-      <Pressable
-        onPress={() => setHowTo(!howTo)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: howTo }}
-        accessibilityLabel={`How to do ${name}`}
-        hitSlop={6}
-        style={s.howToBtn}
-      >
-        <Text style={s.howToText}>How to</Text>
-        <Ionicons name={howTo ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
-      </Pressable>
+      <View style={s.links}>
+        <Pressable
+          onPress={() => setHowTo(!howTo)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: howTo }}
+          accessibilityLabel={`How to do ${name}`}
+          hitSlop={6}
+          style={s.howToBtn}
+        >
+          <Text style={s.howToText}>How to</Text>
+          <Ionicons name={howTo ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
+        </Pressable>
+        <Pressable
+          onPress={onHistory}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}: your history and best`}
+          hitSlop={6}
+          style={s.howToBtn}
+        >
+          <Ionicons name="stats-chart" size={14} color={colors.primary} />
+          <Text style={s.howToText}>History</Text>
+        </Pressable>
+      </View>
       {howTo ? (
         <View style={s.cues}>
           {exercise.cues.map((c, k) => (
@@ -177,7 +212,13 @@ export function WorkoutExercise({
         const miss = missing?.set === j ? missing.field : null;
         return (
           <View key={j} style={[s.row, s.setRow, set.done && s.setRowDone]}>
-            <Text style={[s.colSet, s.setNum, set.done && { color: colors.primary }]}>{j + 1}</Text>
+            {records[j] ? (
+              <View style={[s.colSet, { alignItems: 'center' }]} accessibilityLabel={`${label}: new best`}>
+                <Ionicons name="trophy" size={17} color={colors.primary} />
+              </View>
+            ) : (
+              <Text style={[s.colSet, s.setNum, set.done && { color: colors.primary }]}>{j + 1}</Text>
+            )}
             <Text style={[s.colPrev, s.prev]} numberOfLines={1}>
               {previous(item, j)}
             </Text>
@@ -233,7 +274,7 @@ export function WorkoutExercise({
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: set.done }}
                 aria-checked={set.done}
-                accessibilityLabel={`${label} done`}
+                accessibilityLabel={`${label} done${records[j] ? ', a new best' : ''}`}
                 hitSlop={4}
                 style={({ pressed }) => [s.tick, set.done && s.tickOn, pressed && { opacity: 0.7 }]}
               >
@@ -274,6 +315,7 @@ export function WorkoutExercise({
 const useStyles = makeStyles(({ colors }) => ({
   card: { marginBottom: space.md },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 34 },
+  tags: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   block: { fontSize: 12, fontWeight: '700', letterSpacing: 1.1, color: colors.muted, textTransform: 'uppercase' },
   doneTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   doneTagText: { fontSize: 13, fontWeight: '700', color: colors.primary },
@@ -282,16 +324,11 @@ const useStyles = makeStyles(({ colors }) => ({
   swapped: { fontSize: 13, color: colors.muted, marginTop: space.xs },
   last: { fontSize: 14, color: colors.muted, marginTop: space.sm },
   lastStrong: { color: colors.text, fontWeight: '600' },
+  bestLine: { fontSize: 14, color: colors.muted, marginTop: 4 },
   targetRow: { flexDirection: 'row', gap: 6, marginTop: space.xs },
   target: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.primary, fontWeight: '600' },
-  howToBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 2,
-    marginTop: space.sm,
-    paddingVertical: 4,
-  },
+  links: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginTop: space.sm },
+  howToBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   howToText: { fontSize: 14, fontWeight: '700', color: colors.primary },
   cues: { marginTop: space.xs, gap: 6 },
   cueRow: { flexDirection: 'row', gap: space.sm },

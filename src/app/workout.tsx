@@ -26,6 +26,7 @@ import {
   Screen,
   SelectSheet,
 } from '@/components/kit';
+import { ExerciseHistorySheet } from '@/components/exercise-history';
 import { BLOCK_LABEL, WorkoutExercise } from '@/components/workout-exercise';
 import { workoutDoneLines } from '@/lib/coach';
 import { dayTitle, todayLocalISO } from '@/lib/dates';
@@ -35,6 +36,7 @@ import {
   clearDraft,
   draftItem,
   finishWorkout,
+  loadBests,
   loadDraft,
   loadLastSets,
   loadWorkoutSetup,
@@ -43,6 +45,7 @@ import {
 } from '@/lib/training';
 import {
   beatLastTime,
+  bestText,
   blockFor,
   buildWorkouts,
   candidates,
@@ -59,7 +62,9 @@ import {
   advance,
   doneSets,
   editSet,
+  newBest,
   nextSet,
+  recordSets,
   removeSet,
   setsDone,
   setsTotal,
@@ -112,12 +117,16 @@ function Elapsed({ since }: { since: string }) {
   return <>{fmtElapsed(now - Date.parse(since))}</>;
 }
 
-/** A light tap for "3, 2, 1"; a strong buzz when a hold, a round or a rest ends, which you notice with the phone
- * on a bench. Nothing on web. */
-function buzz(kind: 'count' | 'go' | 'end') {
+/** A light tap for "3, 2, 1" and a ticked set; a strong buzz when a hold, a round or a rest ends, which you notice
+ * with the phone on a bench; a success pattern for a new best. Nothing on web. */
+function buzz(kind: 'count' | 'go' | 'end' | 'best') {
   if (Platform.OS === 'web') return;
   if (kind === 'end') {
     Vibration.vibrate(400);
+    return;
+  }
+  if (kind === 'best') {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     return;
   }
   Haptics.impactAsync(kind === 'go' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light).catch(
@@ -146,7 +155,10 @@ interface Summary {
   minutes: number;
   sets: number;
   improved: number;
-  rows: { id: string; name: string; text: string; up: boolean }[];
+  /** Exercises with a new best today. */
+  bests: number;
+  /** `best`: "18 kg × 12, up from 16 kg × 12" for a new best. */
+  rows: { id: string; name: string; text: string; up: boolean; best: string | null }[];
 }
 
 /**
@@ -172,6 +184,8 @@ export default function WorkoutScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [swapFor, setSwapFor] = useState<number | null>(null);
+  /** The exercise whose history sheet is open. */
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [missing, setMissing] = useState<{ item: number; set: number; field: Missing } | null>(null);
   const [itemError, setItemError] = useState<{ item: number; text: string } | null>(null);
   /** Finished or discarded: the draft must not be written back. */
@@ -210,9 +224,10 @@ export default function WorkoutScreen() {
         if (!plan || !st) throw new Error('Set up your training plan first.');
         const w = buildWorkouts(lib, st, blockFor(plan.started_on, todayLocalISO())).find((x) => x.key === key);
         if (!w) throw new Error('This workout isn’t in your plan any more.');
-        const last = await loadLastSets(w.items.map((it) => it.exercise.id));
+        const ids = w.items.map((it) => it.exercise.id);
+        const [last, bests] = await Promise.all([loadLastSets(ids), loadBests(ids)]);
         if (id !== request.current) return;
-        d = newDraft(uid, w, last, lib, plan.gear);
+        d = newDraft(uid, w, last, lib, plan.gear, bests);
         await saveDraft(d);
       }
       if (id !== request.current) return;
@@ -342,8 +357,15 @@ export default function WorkoutScreen() {
         const sets = doneSets(it);
         const e = byId.get(it.exerciseId);
         if (!sets.length || !e) return [];
+        const nb = newBest(it);
         return [
-          { id: it.exerciseId, name: e.name, text: lastSummary(e, sets) ?? '', up: beatLastTime(sets, it.lastSets) },
+          {
+            id: it.exerciseId,
+            name: e.name,
+            text: lastSummary(e, sets) ?? '',
+            up: beatLastTime(sets, it.lastSets),
+            best: nb ? `${bestText(nb.now, e.unilateral)}, up from ${bestText(nb.was, e.unilateral)}` : null,
+          },
         ];
       });
       setSummary({
@@ -352,6 +374,7 @@ export default function WorkoutScreen() {
         minutes: Math.max(1, Math.round((ended.getTime() - Date.parse(snapshot.startedAt)) / 60_000)),
         sets: snapshot.items.reduce((n, it) => n + doneSets(it).length, 0),
         improved: rows.filter((r) => r.up).length,
+        bests: rows.filter((r) => r.best).length,
         rows,
       });
       buzz('end');
@@ -375,7 +398,7 @@ export default function WorkoutScreen() {
     setDraft(r.draft);
     const ticked = !draft.items[i].sets[j].done;
     if (ticked) {
-      buzz('count');
+      buzz(recordSets(r.draft.items[i])[j] ? 'best' : 'count');
       if (r.draft.items[i].sets.every((x) => x.done)) scrollToNext(r.draft, i);
     }
   };
@@ -386,7 +409,7 @@ export default function WorkoutScreen() {
     if (!cur || !e || !settings || e.id === cur.exerciseId) return;
     setItemError(null);
     try {
-      const last = await loadLastSets([e.id]);
+      const [last, bests] = await Promise.all([loadLastSets([e.id]), loadBests([e.id])]);
       const fresh = draftItem(
         e,
         prescription(cur.block, e, settings),
@@ -394,6 +417,7 @@ export default function WorkoutScreen() {
         last.get(e.id),
         library,
         settings.gear,
+        bests.get(e.id),
       );
       const original = cur.swappedFrom ?? cur.exerciseId;
       setDraft((d) => {
@@ -424,7 +448,7 @@ export default function WorkoutScreen() {
           <Text style={s.muted}>{dayTitle(summary.performedOn)}</Text>
           <CoachLines
             style={{ marginTop: space.md }}
-            lines={workoutDoneLines({ improved: summary.improved, sets: summary.sets })}
+            lines={workoutDoneLines({ improved: summary.improved, sets: summary.sets, bests: summary.bests })}
           />
           <Card style={{ marginTop: space.md }}>
             <View style={s.statsRow}>
@@ -439,8 +463,14 @@ export default function WorkoutScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.sumName}>{r.name}</Text>
                   <Text style={s.muted}>{r.text}</Text>
+                  {r.best ? <Text style={s.bestText}>{r.best}</Text> : null}
                 </View>
-                {r.up ? (
+                {r.best ? (
+                  <View style={s.upTag} accessibilityLabel="New best">
+                    <Ionicons name="trophy" size={15} color={colors.primary} />
+                    <Text style={s.upText}>New best</Text>
+                  </View>
+                ) : r.up ? (
                   <View style={s.upTag} accessibilityLabel="Up on last time">
                     <Ionicons name="trending-up" size={16} color={colors.primary} />
                     <Text style={s.upText}>Up</Text>
@@ -555,6 +585,8 @@ export default function WorkoutScreen() {
                   missing={missing?.item === i ? { set: missing.set, field: missing.field } : null}
                   error={itemError?.item === i ? itemError.text : null}
                   canSwap={!!settings && !it.sets.some((x) => x.done)}
+                  records={recordSets(it)}
+                  onHistory={() => setHistoryFor(it.exerciseId)}
                   onEdit={(j, field, v) => {
                     setDraft((d) => (d ? editSet(d, i, j, field, v) : d));
                     if (missing?.item === i && missing.set === j) setMissing(null);
@@ -669,6 +701,14 @@ export default function WorkoutScreen() {
         }}
         onClose={() => setSwapFor(null)}
       />
+      {uid ? (
+        <ExerciseHistorySheet
+          uid={uid}
+          exercise={historyFor ? (byId.get(historyFor) ?? null) : null}
+          inProgress
+          onClose={() => setHistoryFor(null)}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -774,4 +814,5 @@ const useStyles = makeStyles(({ colors }) => ({
   sumName: { fontSize: 16, fontWeight: '700', color: colors.text },
   upTag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   upText: { fontSize: 13, fontWeight: '800', color: colors.primary },
+  bestText: { fontSize: 14, fontWeight: '600', color: colors.primary, marginTop: 2 },
 }));

@@ -2,7 +2,7 @@
 // the draft. Pure functions over plain data (type imports only), so they run in Node tests; the logger screen
 // (src/app/workout.tsx) keeps the draft on the phone and saves it with `finishWorkout` (src/lib/training.ts).
 
-import type { Block, LoggedSet, Prescription, SetTarget } from './training-core';
+import type { Best, Block, LoggedSet, Prescription, SetTarget } from './training-core';
 
 /** Inputs stay strings while typing ("12." or an empty field). */
 export interface DraftSet {
@@ -25,6 +25,8 @@ export interface DraftItem {
   last: { on: string; summary: string } | null;
   /** Last time's sets, for the Last column and to tell whether today beat them. */
   lastSets: LoggedSet[] | null;
+  /** The record from earlier workouts (none the first time, and for intervals): a set that beats it gets a trophy. */
+  best?: Best | null;
   sets: DraftSet[];
   /** The plan's exercise, when this one was swapped in for today. */
   swappedFrom?: string;
@@ -303,6 +305,50 @@ export function doneSets(item: DraftItem): (LoggedSet & { set_number: number })[
       },
     ];
   });
+}
+
+/** A ticked set as a record of `kind`, or null when it can't be one (a weighted set without a weight). */
+function asBest(kind: Best['kind'], s: DraftSet): Best | null {
+  const reps = Math.round(parseNum(s.reps) ?? 0);
+  if (kind === 'weight') {
+    const weight = Math.round((parseNum(s.weight) ?? 0) * 10) / 10; // as it's saved
+    return weight > 0 && reps > 0 ? { kind, weight, reps, on: '' } : null;
+  }
+  if (kind === 'reps') return reps > 0 ? { kind, reps, on: '' } : null;
+  const seconds = Math.round(parseNum(s.seconds) ?? 0);
+  return seconds > 0 ? { kind, seconds, on: '' } : null;
+}
+
+/** Does `a` beat `b`? More weight, or as much for more reps; more reps; a longer hold. */
+function beats(a: Best, b: Best): boolean {
+  if (a.kind === 'weight' && b.kind === 'weight') return a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
+  if (a.kind === 'reps' && b.kind === 'reps') return a.reps > b.reps;
+  if (a.kind === 'seconds' && b.kind === 'seconds') return a.seconds > b.seconds;
+  return false;
+}
+
+/**
+ * Which ticked sets are new bests: each beats the record before it, which is the best from earlier workouts and then
+ * any set before it today that beat it. None the first time an exercise is done: there's nothing to beat yet.
+ */
+export function recordSets(item: Pick<DraftItem, 'best' | 'sets'>): boolean[] {
+  let best = item.best ?? null;
+  return item.sets.map((s) => {
+    if (!best || !s.done) return false;
+    const mine = asBest(best.kind, s);
+    if (!mine || !beats(mine, best)) return false;
+    best = mine;
+    return true;
+  });
+}
+
+/** Today's new best for an exercise (its last record set) and the record it beat; null when there's none. */
+export function newBest(item: Pick<DraftItem, 'best' | 'sets'>): { now: Best; was: Best } | null {
+  const was = item.best ?? null;
+  const flags = recordSets(item);
+  const j = flags.lastIndexOf(true);
+  const now = was && j >= 0 ? asBest(was.kind, item.sets[j]) : null;
+  return was && now ? { now, was } : null;
 }
 
 /**

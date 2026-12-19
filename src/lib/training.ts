@@ -4,6 +4,7 @@ import { todayLocalISO } from '@/lib/dates';
 import { cancelWorkoutAlert } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import {
+  bestFor,
   focusForGoal,
   fmtKg,
   harderVariant,
@@ -11,6 +12,7 @@ import {
   lastSummary,
   suggest,
   weekStart,
+  type Bests,
   type Block,
   type Exercise,
   type Gear,
@@ -206,6 +208,74 @@ export async function loadLastSets(exerciseIds: string[]): Promise<Map<string, L
   return out;
 }
 
+// ---------- personal bests and an exercise's history ----------
+
+interface BestsRow {
+  exercise_id: string;
+  weight_kg: number | string | null;
+  weight_reps: number | null;
+  weight_on: string | null;
+  max_reps: number | null;
+  reps_on: string | null;
+  max_seconds: number | null;
+  seconds_on: string | null;
+  sessions: number;
+  first_on: string | null;
+}
+
+/** Each exercise's bests over everything logged (none for exercises never logged). */
+export async function loadBests(exerciseIds: string[]): Promise<Map<string, Bests>> {
+  const out = new Map<string, Bests>();
+  if (!exerciseIds.length) return out;
+  const { data, error } = await supabase.rpc('exercise_bests', { p_exercise_ids: [...new Set(exerciseIds)] });
+  if (error) throw error;
+  for (const r of (data ?? []) as BestsRow[]) {
+    out.set(r.exercise_id, {
+      heaviest:
+        r.weight_kg != null && r.weight_reps != null && r.weight_on
+          ? { weight: Number(r.weight_kg), reps: r.weight_reps, on: r.weight_on }
+          : null,
+      mostReps: r.max_reps != null && r.reps_on ? { reps: r.max_reps, on: r.reps_on } : null,
+      longest: r.max_seconds != null && r.seconds_on ? { seconds: r.max_seconds, on: r.seconds_on } : null,
+      sessions: r.sessions ?? 0,
+      firstOn: r.first_on,
+    });
+  }
+  return out;
+}
+
+/** One past workout's sets of one exercise. */
+export interface ExerciseSession {
+  id: string;
+  title: string;
+  performedOn: string;
+  sets: LoggedSet[];
+}
+
+/** The latest workouts that had this exercise, newest first, with only its sets. */
+export async function loadExerciseHistory(uid: string, exerciseId: string, limit = 20): Promise<ExerciseSession[]> {
+  const { data, error } = await supabase
+    .from('workout_sessions')
+    .select('id, title, performed_on, started_at, workout_sets!inner(position, set_number, reps, seconds, weight_kg)')
+    .eq('user_id', uid)
+    .eq('workout_sets.exercise_id', exerciseId)
+    .order('performed_on', { ascending: false })
+    .order('started_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  type Row = Pick<WorkoutSessionRow, 'id' | 'title' | 'performed_on'> & {
+    workout_sets: Pick<WorkoutSetRow, 'position' | 'set_number' | 'reps' | 'seconds' | 'weight_kg'>[];
+  };
+  return ((data ?? []) as Row[]).map((r) => ({
+    id: r.id,
+    title: r.title,
+    performedOn: r.performed_on,
+    sets: [...(r.workout_sets ?? [])]
+      .sort((a, b) => a.position - b.position || a.set_number - b.set_number)
+      .map((x) => ({ reps: x.reps, seconds: x.seconds, weight_kg: x.weight_kg == null ? null : Number(x.weight_kg) })),
+  }));
+}
+
 // ---------- the workout in progress (kept on the phone until it's saved; logic in workout-core) ----------
 
 export type { DraftItem, DraftSet, WorkoutDraft };
@@ -233,7 +303,7 @@ export async function clearDraft(uid: string): Promise<void> {
   await AsyncStorage.removeItem(draftKey(uid)).catch(() => undefined);
 }
 
-/** A workout item ready to log: today's targets from last time, one row per set. */
+/** A workout item ready to log: today's targets from last time, the record to beat, one row per set. */
 export function draftItem(
   e: Exercise,
   rx: Prescription,
@@ -241,6 +311,7 @@ export function draftItem(
   last: LastTime | undefined,
   lib: Exercise[],
   gear: Gear[],
+  bests?: Bests,
 ): DraftItem {
   const target = suggest(e, rx, last?.sets ?? null, harderVariant(lib, e, gear));
   const summary = last ? lastSummary(e, last.sets) : null;
@@ -259,11 +330,19 @@ export function draftItem(
     target,
     last: last && summary ? { on: last.performedOn, summary } : null,
     lastSets: last?.sets ?? null,
+    best: bestFor(e, bests),
     sets: Array.from({ length: rx.sets }, () => ({ ...row })),
   };
 }
 
-export function newDraft(uid: string, w: Workout, last: Map<string, LastTime>, lib: Exercise[], gear: Gear[]): WorkoutDraft {
+export function newDraft(
+  uid: string,
+  w: Workout,
+  last: Map<string, LastTime>,
+  lib: Exercise[],
+  gear: Gear[],
+  bests: Map<string, Bests>,
+): WorkoutDraft {
   const now = new Date();
   return {
     v: 2,
@@ -274,7 +353,9 @@ export function newDraft(uid: string, w: Workout, last: Map<string, LastTime>, l
     performedOn: todayLocalISO(now),
     startedAt: now.toISOString(),
     lastSetAt: null,
-    items: w.items.map((it) => draftItem(it.exercise, it.rx, it.block, last.get(it.exercise.id), lib, gear)),
+    items: w.items.map((it) =>
+      draftItem(it.exercise, it.rx, it.block, last.get(it.exercise.id), lib, gear, bests.get(it.exercise.id)),
+    ),
     rest: null,
     timer: null,
   };

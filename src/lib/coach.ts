@@ -274,15 +274,30 @@ export function trainingLines({
 }
 
 /** After a workout is saved. `improved`: exercises that beat last time. */
-export function workoutDoneLines({ improved, sets }: { improved: number; sets: number }): CoachLine[] {
+export function workoutDoneLines({
+  improved,
+  sets,
+  bests = 0,
+}: {
+  improved: number;
+  sets: number;
+  /** Exercises with a new best today. */
+  bests?: number;
+}): CoachLine[] {
   const first: CoachLine =
-    improved > 0
+    bests > 0
       ? {
-          id: 'workout.improved',
-          text: `${improved} ${improved === 1 ? 'exercise' : 'exercises'} up on last time. That’s how it’s done!`,
+          id: 'workout.best',
+          text: `${bests === 1 ? 'A new best' : `${bests} new bests`} today. You just outrode yourself!`,
           pose: 'cheer',
         }
-      : { id: 'workout.done', text: `${sets} ${sets === 1 ? 'set' : 'sets'} in the bag. Short ride, big thrill!`, pose: 'cheer' };
+      : improved > 0
+        ? {
+            id: 'workout.improved',
+            text: `${improved} ${improved === 1 ? 'exercise' : 'exercises'} up on last time. That’s how it’s done!`,
+            pose: 'cheer',
+          }
+        : { id: 'workout.done', text: `${sets} ${sets === 1 ? 'set' : 'sets'} in the bag. Short ride, big thrill!`, pose: 'cheer' };
   return [
     first,
     { id: 'workout.refuel', text: 'Refuel with some protein in the next few hours, and log it on Today.', pose: 'point' },
