@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
-import { Button, Card, ErrorNote, Ionicons, Pill, Screen, Toggle, type IconName } from '@/components/kit';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Button,
+  Card,
+  ErrorNote,
+  IconButton,
+  Ionicons,
+  Pill,
+  Screen,
+  TimePickerSheet,
+  Toggle,
+  type IconName,
+} from '@/components/kit';
 import { errorMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth';
@@ -29,12 +40,32 @@ const SAVED_MESSAGE: Record<ScheduleResult, string> = {
   unsupported: 'Settings saved. Reminders only work in the mobile app.',
 };
 
-const PROTOCOLS: { key: FastingProtocol; label: string; minutes: number }[] = [
+const PROTOCOLS: { key: FastingProtocol; label: string; minutes: number | null }[] = [
   { key: '16_8', label: '16:8', minutes: 8 * 60 },
   { key: '18_6', label: '18:6', minutes: 6 * 60 },
   { key: '20_4', label: '20:4', minutes: 4 * 60 },
   { key: 'omad', label: 'OMAD', minutes: 60 },
+  { key: 'custom', label: 'Custom', minutes: null },
 ];
+
+/**
+ * Custom eating windows, in whole hours: 1 h (23:1, like OMAD) to 12 h (12:12, where intermittent fasting starts).
+ * The database allows 30 min to 23 h; these bounds are the app's.
+ */
+const CUSTOM_MIN_MINUTES = 60;
+const CUSTOM_MAX_MINUTES = 12 * 60;
+const toCustom = (minutes: number) =>
+  Math.min(CUSTOM_MAX_MINUTES, Math.max(CUSTOM_MIN_MINUTES, Math.round(minutes / 60) * 60));
+/** "14:10": fasting hours to eating hours. */
+const ratio = (eatingMinutes: number) => `${(24 * 60 - eatingMinutes) / 60}:${eatingMinutes / 60}`;
+
+/** The form's fields, to tell whether anything changed since the last load or save. */
+type FormState = Pick<
+  FastingSettings,
+  'enabled' | 'protocol' | 'eating_window_minutes' | 'notify_start' | 'notify_end'
+> & { start: string };
+const sameForm = (a: FormState, b: FormState) =>
+  (Object.keys(a) as (keyof FormState)[]).every((k) => a[k] === b[k]);
 
 export default function Fasting() {
   const { colors } = useTheme();
@@ -47,6 +78,9 @@ export default function Fasting() {
   const [notifyStart, setNotifyStart] = useState(true);
   const [notifyEnd, setNotifyEnd] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [timeSheet, setTimeSheet] = useState(false);
+  // What's saved (null: nothing yet), so Save says "Saved" until something changes. Reminders follow Save only.
+  const [saved, setSaved] = useState<FormState | null>(null);
   // The form shows once the saved settings are in, so nothing toggled before the load returns gets overwritten.
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -71,6 +105,14 @@ export default function Fasting() {
         setStart(d.eating_window_start.slice(0, 5));
         setNotifyStart(d.notify_start);
         setNotifyEnd(d.notify_end);
+        setSaved({
+          enabled: d.enabled,
+          protocol: d.protocol,
+          eating_window_minutes: d.eating_window_minutes,
+          start: d.eating_window_start.slice(0, 5),
+          notify_start: d.notify_start,
+          notify_end: d.notify_end,
+        });
       }
       setStatus('ready');
     } catch (e) {
@@ -87,7 +129,7 @@ export default function Fasting() {
     if (!uid) return;
     const startTime = parseHHMM(start);
     if (!startTime) {
-      Alert.alert('Check the time', 'Enter the eating window start as HH:MM, e.g. 12:00.');
+      Alert.alert('Check the time', 'Pick when your eating window starts.');
       return;
     }
     const pad = (n: number) => String(n).padStart(2, '0');
@@ -105,6 +147,7 @@ export default function Fasting() {
       setSaving(true);
       const { error } = await supabase.from('fasting_settings').upsert(row);
       if (error) throw error;
+      setSaved({ ...form, start: fmtClock(startTime) });
       const result = await scheduleFastingNotifications(row);
       Alert.alert('Saved', SAVED_MESSAGE[result]);
     } catch (e) {
@@ -112,6 +155,21 @@ export default function Fasting() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const form: FormState = {
+    enabled,
+    protocol,
+    eating_window_minutes: windowMinutes,
+    start,
+    notify_start: notifyStart,
+    notify_end: notifyEnd,
+  };
+  const dirty = !saved || !sameForm(form, saved);
+
+  const pickProtocol = (key: FastingProtocol, minutes: number | null) => {
+    setProtocol(key);
+    setWindowMinutes((m) => minutes ?? toCustom(m));
   };
 
   if (status !== 'ready') {
@@ -148,19 +206,57 @@ export default function Fasting() {
           {PROTOCOLS.map((p) => (
             <Pill
               key={p.key}
-              label={p.label}
+              label={p.key === 'custom' && protocol === 'custom' ? `Custom ${ratio(windowMinutes)}` : p.label}
               active={protocol === p.key}
-              onPress={() => {
-                setProtocol(p.key);
-                setWindowMinutes(p.minutes);
-              }}
+              onPress={() => pickProtocol(p.key, p.minutes)}
             />
           ))}
         </View>
 
-        <Text style={s.label}>Eating window starts (HH:MM)</Text>
-        <TextInput value={start} onChangeText={setStart} placeholder="12:00" style={s.input} placeholderTextColor={colors.muted} />
-        <Text style={[s.muted, { marginTop: 6 }]}>Window length: {Math.round(windowMinutes / 60)} h</Text>
+        <Card>
+          <Pressable
+            onPress={() => setTimeSheet(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Eating window starts at ${start}`}
+            accessibilityHint="Opens a time picker"
+            style={({ pressed }) => [s.rowBetween, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={s.label}>Eating window starts</Text>
+            <View style={s.valueChip}>
+              <Text style={s.value}>{start}</Text>
+              <Ionicons name="chevron-down" size={16} color={colors.muted} />
+            </View>
+          </Pressable>
+          {protocol === 'custom' ? (
+            <View style={[s.rowBetween, s.divided]}>
+              <View style={{ flex: 1, marginRight: space.sm }}>
+                <Text style={s.label}>Eating window</Text>
+                <Text style={[s.muted, { marginTop: 2 }]}>Fast {fmtDuration(24 * 60 - windowMinutes)}</Text>
+              </View>
+              <View style={s.stepper}>
+                <IconButton
+                  icon="remove"
+                  variant="light"
+                  size={40}
+                  label="Eat one hour less"
+                  onPress={() => setWindowMinutes((m) => toCustom(m - 60))}
+                  disabled={windowMinutes <= CUSTOM_MIN_MINUTES}
+                />
+                <Text style={s.stepValue} accessibilityLiveRegion="polite">
+                  {fmtDuration(windowMinutes)}
+                </Text>
+                <IconButton
+                  icon="add"
+                  variant="light"
+                  size={40}
+                  label="Eat one hour more"
+                  onPress={() => setWindowMinutes((m) => toCustom(m + 60))}
+                  disabled={windowMinutes >= CUSTOM_MAX_MINUTES}
+                />
+              </View>
+            </View>
+          ) : null}
+        </Card>
 
         {enabled ? <Timeline start={start} windowMinutes={windowMinutes} /> : null}
 
@@ -172,15 +268,24 @@ export default function Fasting() {
           <View style={[s.rowBetween, { marginTop: space.sm }]}>
             <View style={{ flex: 1, marginRight: space.sm }}>
               <Text style={s.label}>Notify when fasting starts</Text>
-              <Text style={[s.muted, { marginTop: 2 }]}>Plus a fat-burning check-in about 12 h in</Text>
+              <Text style={[s.muted, { marginTop: 2 }]}>Plus a fat-burning check-in at 12 h</Text>
             </View>
             <Toggle value={notifyEnd} onValueChange={setNotifyEnd} label="Notify when fasting starts" />
           </View>
         </Card>
 
         <View style={{ height: space.lg }} />
-        <Button title="Save" loading={saving} onPress={save} />
+        <Button title={dirty ? 'Save' : 'Saved'} loading={saving} disabled={!dirty} onPress={save} />
+        {dirty && saved ? <Text style={[s.muted, s.unsaved]}>Unsaved changes: reminders follow what you save.</Text> : null}
       </ScrollView>
+      <TimePickerSheet
+        visible={timeSheet}
+        title="Eating window starts"
+        hour={startTime?.hour ?? 12}
+        minute={startTime?.minute ?? 0}
+        onChange={(hour, minute) => setStart(fmtClock({ hour, minute }))}
+        onClose={() => setTimeSheet(false)}
+      />
     </Screen>
   );
 }
@@ -317,5 +422,10 @@ const useStyles = makeStyles(({ colors }) => ({
   muted: { fontSize: 13, color: colors.muted },
   row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginBottom: 8 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, fontSize: 16, color: colors.text, backgroundColor: colors.card, marginTop: 8 },
+  divided: { marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  valueChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.bg },
+  value: { fontSize: 17, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  stepValue: { minWidth: 48, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  unsaved: { textAlign: 'center', marginTop: space.sm },
 }));

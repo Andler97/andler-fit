@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type DimensionValue,
   type ViewStyle,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -93,9 +94,12 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
 export function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const s = useStyles();
+  // Pills are single-choice groups (protocol, sex, chart range): say which one is picked.
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: active, checked: active }}
       style={[
         s.pill,
         {
@@ -406,6 +410,67 @@ export function Sheet({
   );
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Bottom sheet to pick a time of day: a grid of the 24 hours and quarter-hour minutes. Each tap applies at once
+ * (whatever depends on the time updates behind the sheet); Done closes it.
+ */
+export function TimePickerSheet({
+  visible,
+  title,
+  hour,
+  minute,
+  onChange,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  hour: number;
+  minute: number;
+  onChange: (hour: number, minute: number) => void;
+  onClose: () => void;
+}) {
+  const { colors } = useTheme();
+  const s = useStyles();
+  const chip = (key: string, label: string, active: boolean, a11y: string, width: DimensionValue, onPress: () => void) => (
+    <View key={key} style={{ width, padding: 3 }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityState={{ selected: active, checked: active }}
+        accessibilityLabel={a11y}
+        style={({ pressed }) => [
+          s.timeChip,
+          { backgroundColor: active ? colors.primaryDark : colors.bg, borderColor: active ? colors.primaryDark : colors.border },
+          pressed && !active && { opacity: 0.7 },
+        ]}
+      >
+        <Text style={[s.timeChipText, { color: active ? colors.white : colors.text }]}>{label}</Text>
+      </Pressable>
+    </View>
+  );
+  return (
+    <Sheet visible={visible} title={title} onClose={onClose}>
+      <Text style={s.timeValue} accessibilityLiveRegion="polite">
+        {pad2(hour)}:{pad2(minute)}
+      </Text>
+      <Text style={s.timeLabel}>Hour</Text>
+      <View style={s.timeGrid}>
+        {Array.from({ length: 24 }, (_, h) =>
+          chip(`h${h}`, pad2(h), h === hour, `${h} o’clock`, '16.666%', () => onChange(h, minute)),
+        )}
+      </View>
+      <Text style={s.timeLabel}>Minutes</Text>
+      <View style={s.timeGrid}>
+        {[0, 15, 30, 45].map((m) => chip(`m${m}`, `:${pad2(m)}`, m === minute, `${m} minutes past`, '25%', () => onChange(hour, m)))}
+      </View>
+      <View style={{ height: space.md }} />
+      <Button title="Done" onPress={onClose} />
+    </Sheet>
+  );
+}
+
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**
@@ -563,6 +628,11 @@ const useStyles = makeStyles(({ colors, cardShadow }) => ({
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: space.md, paddingTop: space.sm },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.sm, marginBottom: space.xs },
   sheetTitle: { fontSize: 15, fontWeight: '800', letterSpacing: 1, color: colors.text, textTransform: 'uppercase' },
+  timeValue: { fontSize: 40, fontWeight: '800', color: colors.text, textAlign: 'center', fontVariant: ['tabular-nums'], marginBottom: space.sm },
+  timeLabel: { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: space.sm, marginBottom: 2, marginLeft: 3 },
+  timeGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  timeChip: { height: 42, borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  timeChipText: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: space.sm, borderRadius: radius.md },
   optionText: { fontSize: 17, color: colors.text, flex: 1, marginRight: space.sm },
   calNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },

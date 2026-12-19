@@ -109,7 +109,7 @@ export function fastingLines({
         pose: 'point',
       };
     }
-    if (!validStart || !at) return { id: 'fasting.badTime', text: 'Enter the start time as HH:MM, like 12:00.', pose: 'point' };
+    if (!validStart || !at) return { id: 'fasting.badTime', text: 'Pick when your eating window starts.', pose: 'point' };
     const left = Math.ceil(at.remainingMinutes);
     if (at.phase === 'eating') {
       return {
