@@ -75,6 +75,10 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      // Announced as a button with its title (the spinner replaces the text while loading, so the label stays).
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       style={({ pressed }) => [
         s.btn,
         { backgroundColor: bg, opacity: isDisabled ? 0.6 : pressed ? 0.85 : 1 },

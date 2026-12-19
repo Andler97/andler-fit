@@ -142,7 +142,9 @@ export + delete as a P1 chore before any public launch.
   a favorite use it, so it still shows in live search; the unused egg white / yolk rows were deleted (owner,
   2026-11-21). New searches don't add Foundation foods.
 - RN-web renders `accessibilityRole="button"` as a real `<button>`: never nest one inside another (the meal
-  card is a role-less, `accessible={false}` Pressable around the labelled + button).
+  card is a role-less, `accessible={false}` Pressable around the labelled + button). The kit's `Button` has the role
+  too (since 2026-12-19, with its title as the label and disabled/busy state), so never put one inside a pressable
+  that has a button role.
 - Metro started before `npm install` of a new package can fail web SSR with `Requiring unknown module "N"`;
   restart it with `--clear`.
 - Web SSR can run Metro out of heap (4 GB) when several page loads arrive during the first bundle. Start web with
