@@ -305,6 +305,24 @@ export function doneSets(item: DraftItem): (LoggedSet & { set_number: number })[
   });
 }
 
+/**
+ * The ping for when the countdown on screen ends while the logger isn't showing (phone locked, music app, logger
+ * closed): the end of a hold or round, or of the rest with the set that comes next. Null when nothing is running,
+ * or when the rest leads nowhere (every set ticked meanwhile).
+ */
+export function workoutAlert(
+  d: WorkoutDraft,
+  nameOf: (item: number) => string,
+): { at: number; title: string; body: string } | null {
+  if (d.timer) {
+    return { at: d.timer.endsAt, title: 'Time!', body: `${nameOf(d.timer.item)}, set ${d.timer.set + 1} is done.` };
+  }
+  // Worked out now rather than taken from `rest.then`: sets ticked by hand during the rest are skipped.
+  const next = d.rest && nextSet(d, d.rest.from);
+  if (!d.rest || !next) return null;
+  return { at: d.rest.endsAt, title: 'Rest’s over', body: `Next up: ${nameOf(next.item)}, set ${next.set + 1}.` };
+}
+
 /** When the workout ended: now, or a minute after the last set if it was left open (the app forgotten mid-gym). */
 export function finishTime(d: Pick<WorkoutDraft, 'startedAt' | 'lastSetAt'>, now: number): number {
   const start = Date.parse(d.startedAt);

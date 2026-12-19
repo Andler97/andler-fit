@@ -56,6 +56,12 @@ capped at 30 s over the base. First time with a weight: "pick a weight that leav
   when the rest ends, but only if the app saw it end (after time in the background nothing is logged unseen).
   Stopping early logs what was held; under 3 s is a false start. Haptic taps at 3-2-1, a buzz when work starts, sides
   switch, or a hold, round or rest ends (no sound yet).
+- Away from the logger (phone locked, another app, or the logger closed mid-rest), a local notification stands in for
+  the buzz: "Time!" when the running hold or round ends, or "Rest's over · Next up: <exercise>, set N" when the rest
+  does (`workoutAlert`, scheduled by `scheduleWorkoutAlert` in `src/lib/notifications.ts`, Android channel `workout`).
+  It's taken back when the logger is on screen again and when the workout is finished, discarded or replaced, or the
+  user signs out. It uses notification permission only if it's already allowed (Fasting reminders ask for it); the
+  logger never asks.
 - Swap (for today only, before any set is ticked): any exercise of the same pattern the gear allows, any level.
 - Finish saves only the ticked sets through `log_workout` (one transaction; the session id is made when the workout
   starts, so a retried save can't log it twice). A workout left open more than 30 minutes after its last set ends a
@@ -73,13 +79,15 @@ own session; `exercise_id` must exist in the library). RPCs (security invoker): 
 `node docs/training/check.mjs` (run it after changing the rules or the library): every focus × level × 2–5 days ×
 128 gear sets × 3 blocks gives full-body workouts with a pull, nothing above the level or outside the gear, no
 exercise twice, 25–50 minutes, own rep ranges kept and timed moves varied; plus progression and logger cases (ticks,
-weight carry-over, timers, time away, rests, saved sets, finish time). The screens were checked on web with a mocked
-backend; nothing on a phone yet.
+weight carry-over, timers, time away, rests, the background ping's time and text, saved sets, finish time). The screens
+were checked on web with a mocked backend; nothing on a phone yet (the background ping only exists on a phone: its
+scheduling was tested with mocked modules).
 
 ## Open for the owner
 
 - Who vets the library (board, Open decisions), and the exercise illustrations (Azi Checklist).
 - AI assembly (board: "AI assembles and progresses programs"): not built; the rules plan above is the fallback it
   would build on.
-- A sound when a rest or hold ends (`expo-audio`, in Expo Go) and a notification when the rest ends with the app in
-  the background: not built.
+- A sound when a rest or hold ends with the logger on screen (`expo-audio`, in Expo Go): not built; the phone buzzes.
+- Whether the logger should ask for notification permission (say, once at the first workout) so the background ping
+  works for people who never turned on Fasting reminders. It doesn't ask today: iOS shows its prompt only once.

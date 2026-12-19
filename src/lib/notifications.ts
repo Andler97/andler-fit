@@ -15,6 +15,8 @@ Notifications.setNotificationHandler({
   }),
 });
 
+const WORKOUT_ALERT_ID = 'workout-alert';
+const WORKOUT_CHANNEL_ID = 'workout';
 const FASTING_START_ID = 'fasting-window-start';
 const FASTING_END_ID = 'fasting-window-end';
 const FASTING_KETOSIS_ID = 'fasting-ketosis';
@@ -44,6 +46,47 @@ export async function ensureNotificationPermissions(): Promise<boolean> {
   if (!current.canAskAgain) return false;
   const requested = await Notifications.requestPermissionsAsync();
   return requested.granted;
+}
+
+/** Workout pings are scheduled and taken back in the order asked, so a quick away-and-back never leaves one set. */
+let workoutQueue: Promise<void> = Promise.resolve();
+const queued = (fn: () => Promise<void>) =>
+  (workoutQueue = workoutQueue.then(() => fn().catch(() => undefined))); // a missed ping is not worth an error
+
+const cancelWorkoutAlertNow = async () => {
+  await Notifications.cancelScheduledNotificationAsync(WORKOUT_ALERT_ID).catch(() => undefined);
+  await Notifications.dismissNotificationAsync(WORKOUT_ALERT_ID).catch(() => undefined);
+};
+
+/**
+ * Pings when a rest or a hold ends while the workout logger isn't on screen (the logger schedules it when the app
+ * goes to the background or the logger closes, and cancels it when it's back). Only with notifications already
+ * allowed: it never asks. Failures are ignored; the workout itself never depends on it.
+ */
+export function scheduleWorkoutAlert(alert: { at: number; title: string; body: string } | null): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
+  return queued(async () => {
+    await cancelWorkoutAlertNow();
+    if (!alert || alert.at < Date.now() + 2000) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(WORKOUT_CHANNEL_ID, {
+        name: 'Workout timers',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    }
+    await Notifications.scheduleNotificationAsync({
+      identifier: WORKOUT_ALERT_ID,
+      content: { title: alert.title, body: alert.body, sound: 'default' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(alert.at), channelId: WORKOUT_CHANNEL_ID },
+    });
+  });
+}
+
+/** Takes back a pending workout ping, and clears one that already showed. */
+export function cancelWorkoutAlert(): Promise<void> {
+  if (Platform.OS === 'web') return Promise.resolve();
+  return queued(cancelWorkoutAlertNow);
 }
 
 export async function cancelFastingNotifications(): Promise<void> {

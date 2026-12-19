@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { todayLocalISO } from '@/lib/dates';
+import { cancelWorkoutAlert } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import {
   focusForGoal,
@@ -226,7 +227,9 @@ export async function saveDraft(d: WorkoutDraft): Promise<void> {
   await AsyncStorage.setItem(draftKey(d.uid), JSON.stringify(d)).catch(() => undefined);
 }
 
+/** Drops the open workout (finished, discarded or replaced), and with it any rest or hold ping it left pending. */
 export async function clearDraft(uid: string): Promise<void> {
+  cancelWorkoutAlert();
   await AsyncStorage.removeItem(draftKey(uid)).catch(() => undefined);
 }
 

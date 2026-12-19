@@ -17,7 +17,7 @@ import { AuthProvider, useAuth } from '@/providers/auth';
 import { ThemeProvider, useTheme } from '@/providers/theme';
 import { themes, type AppTheme, type ThemeName } from '@/lib/theme';
 // Importing it registers the foreground notification handler at startup.
-import { syncFastingNotifications } from '@/lib/notifications';
+import { cancelWorkoutAlert, syncFastingNotifications } from '@/lib/notifications';
 
 // Navigation chrome (tab bar, screen and modal backgrounds) from the theme tokens, so nothing flashes.
 function navTheme(t: AppTheme): Theme {
@@ -47,10 +47,12 @@ function InitialLayout() {
   const router = useRouter();
   const uid = session?.user.id ?? null;
 
-  // Fasting reminders follow whoever is signed in (and stop on sign-out).
+  // Fasting reminders follow whoever is signed in (and stop on sign-out), and an open workout's rest ping goes with
+  // the user who started it.
   useEffect(() => {
     if (loading) return;
     syncFastingNotifications(uid).catch(() => undefined);
+    if (!uid) cancelWorkoutAlert();
   }, [uid, loading]);
 
   useEffect(() => {

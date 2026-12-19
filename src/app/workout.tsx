@@ -30,6 +30,7 @@ import { BLOCK_LABEL, WorkoutExercise } from '@/components/workout-exercise';
 import { workoutDoneLines } from '@/lib/coach';
 import { dayTitle, todayLocalISO } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
+import { cancelWorkoutAlert, scheduleWorkoutAlert } from '@/lib/notifications';
 import {
   clearDraft,
   draftItem,
@@ -68,6 +69,7 @@ import {
   stopTimer,
   tickSet,
   timerPhase,
+  workoutAlert,
   type Missing,
   type WorkoutDraft,
 } from '@/lib/workout-core';
@@ -180,6 +182,8 @@ export default function WorkoutScreen() {
   const cardY = useRef<number[]>([]);
   /** The countdown phase last seen, so each "3, 2, 1" tap and each phase buzz happens once. */
   const cue = useRef<{ id: string; left: number; phase: string } | null>(null);
+  /** Exercise names by id, for a notification written after the screen is gone. */
+  const names = useRef(new Map<string, string>());
 
   const byId = new Map(library.map((e) => [e.id, e]));
 
@@ -212,6 +216,7 @@ export default function WorkoutScreen() {
         await saveDraft(d);
       }
       if (id !== request.current) return;
+      names.current = new Map(lib.map((e) => [e.id, e.name]));
       setLibrary(lib);
       setSettings(st);
       setDraft(d);
@@ -233,16 +238,24 @@ export default function WorkoutScreen() {
     }, 300);
     return () => clearTimeout(t);
   }, [draft]);
+  // While the logger isn't on screen (app in the background, or the logger closed mid-rest), a notification stands
+  // in for the buzz at the end of the rest or hold; back on screen, it's taken back.
   useEffect(() => {
-    const flush = () => {
-      if (latest.current && !closed.current) saveDraft(latest.current);
+    const away = () => {
+      const d = latest.current;
+      if (!d || closed.current) return;
+      saveDraft(d);
+      scheduleWorkoutAlert(workoutAlert(d, (i) => names.current.get(d.items[i]?.exerciseId ?? '') ?? 'Exercise'));
     };
+    cancelWorkoutAlert();
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') flush();
+      if (state === 'active') cancelWorkoutAlert();
+      else away();
     });
     return () => {
       sub.remove();
-      flush();
+      if (closed.current) cancelWorkoutAlert();
+      else away();
     };
   }, []);
 

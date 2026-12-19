@@ -206,6 +206,19 @@ test('one-sided hold stopped on side 2 logs side 2', () => {
   assert.equal(W.stopTimer(d, 5000 + 35000 + 12000).items[0].sets[0].seconds, '12');
   assert.equal(W.stopTimer(d, 7000).items[0].sets[0].done, false); // false start
 });
+test('the ping for a countdown left running in the background', () => {
+  const name = (i) => ['Plank', 'Goblet squat'][i];
+  const d = draft([hold(), item()]);
+  assert.equal(W.workoutAlert(d, name), null);
+  const t = W.startTimer(d, 0, 0, 0); // 5 s to get ready, 30 s of work
+  assert.deepEqual(W.workoutAlert(t, name), { at: 35000, title: 'Time!', body: 'Plank, set 1 is done.' });
+  const r = W.advance(t, 35000).draft; // 30 s of rest, leading into the next hold
+  assert.deepEqual(W.workoutAlert(r, name), { at: 65000, title: 'Rest’s over', body: 'Next up: Plank, set 2.' });
+  const s = W.tickSet(r, 0, 1, 40000).draft; // that hold ticked by hand during the rest: a new rest, a new next set
+  assert.deepEqual(W.workoutAlert(s, name), { at: 70000, title: 'Rest’s over', body: 'Next up: Goblet squat, set 1.' });
+  const all = draft([hold({ sets: [set({ seconds: '30', done: true })] })]);
+  assert.equal(W.workoutAlert({ ...all, rest: { endsAt: 9000, total: 30, from: 0 } }, name), null); // nothing left
+});
 test('saved sets and the finish time', () => {
   const it = item({ loaded: true, sets: [set({ reps: '10', weight: '16,25', done: true }), set({ reps: '0', done: true })] });
   assert.deepEqual(W.doneSets(it), [{ set_number: 1, reps: 10, seconds: null, weight_kg: 16.3 }]);
