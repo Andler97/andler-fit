@@ -24,7 +24,8 @@ export function addDays(iso: string, days: number): string {
 }
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Short weekday names, Sunday first (`Date.getDay()` order). */
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
  * Diary header parts: `rel` is Today / Yesterday / Tomorrow, else the short weekday; `date` is "21 Nov"

@@ -104,6 +104,7 @@ export function Pill({ label, active, onPress }: { label: string; active: boolea
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: active, checked: active }}
+      aria-checked={active} // RN-web reads this one, not accessibilityState.checked
       style={[
         s.pill,
         {
@@ -583,8 +584,11 @@ export function DatePickerSheet({
   );
 }
 
-/** Yes/no confirmation that also works on web (RN-web's Alert is a no-op). */
-export function confirmAsync(title: string, message: string, confirmText = 'Delete'): Promise<boolean> {
+/**
+ * Yes/no confirmation that also works on web (RN-web's Alert is a no-op). The confirm button is red on iOS unless
+ * `destructive` is false (for an action that can be undone, like hiding a card).
+ */
+export function confirmAsync(title: string, message: string, confirmText = 'Delete', destructive = true): Promise<boolean> {
   if (Platform.OS === 'web') {
     const confirm = (globalThis as { confirm?: (m: string) => boolean }).confirm;
     return Promise.resolve(confirm ? confirm(`${title}\n\n${message}`) : false);
@@ -595,7 +599,7 @@ export function confirmAsync(title: string, message: string, confirmText = 'Dele
       message,
       [
         { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-        { text: confirmText, style: 'destructive', onPress: () => resolve(true) },
+        { text: confirmText, style: destructive ? 'destructive' : 'default', onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) },
     ),

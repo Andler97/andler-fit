@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Button, Card, ErrorNote, Screen, Sheet } from '@/components/kit';
+import { StepsSettings } from '@/components/steps-settings';
 import { TipsCard } from '@/components/tips-card';
 import { deleteMyAccount, exportMyData } from '@/lib/account';
 import { errorMessage } from '@/lib/errors';
@@ -98,6 +99,7 @@ export default function Profile() {
           <View style={{ height: space.sm }} />
           <Button title="Weight log" variant="secondary" onPress={() => router.push('/weight')} />
         </Card>
+        <StepsSettings />
         <TipsCard />
         <Card style={{ marginBottom: space.md }}>
           <Text style={s.label}>Your data</Text>

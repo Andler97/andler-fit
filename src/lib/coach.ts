@@ -18,7 +18,10 @@ const TODAY_TIPS: CoachLine[] = [
   { id: 'tip.water', text: 'A glass of water before each meal: an easy win with zero calories.', pose: 'idle' },
 ];
 
-/** The diary for today. `tipsOn`: whether the user gets the daily tip (off: the last line points to it). */
+/**
+ * The diary for today. `tipsOn`: whether the user gets the daily tip (off: the last line points to it). `steps`:
+ * today's count from the iPhone and the step goal, when the user shows steps.
+ */
 export function todayLines({
   kcal,
   target,
@@ -27,6 +30,7 @@ export function todayLines({
   entries,
   hour,
   tipsOn = true,
+  steps = null,
 }: {
   kcal: number;
   target: number | null;
@@ -35,6 +39,7 @@ export function todayLines({
   entries: number;
   hour: number;
   tipsOn?: boolean;
+  steps?: { count: number; goal: number } | null;
 }): CoachLine[] {
   const lines: CoachLine[] = [];
   if (!target) {
@@ -84,6 +89,21 @@ export function todayLines({
             },
       );
     }
+  }
+  if (steps) {
+    // Rounded to the hundred, so the line doesn't change with every few steps while it's showing.
+    const left = steps.goal - steps.count;
+    lines.push(
+      left <= 0
+        ? { id: 'today.stepsDone', text: 'Step goal done. That’s a lot of road under your boots!', pose: 'cheer' }
+        : left < 1000
+          ? { id: 'today.stepsClose', text: 'Under 1,000 steps to your goal. One more lap of the block!', pose: 'point' }
+          : {
+              id: 'today.steps',
+              text: `About ${fmt(Math.ceil(left / 100) * 100)} steps to your goal. A brisk 10-minute walk is roughly 1,000.`,
+              pose: 'point',
+            },
+    );
   }
   const discover: CoachLine[] = tipsOn
     ? []

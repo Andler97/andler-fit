@@ -5,6 +5,10 @@ import { Button, Card, IconButton, Pill, ProgressBar, Ring, SectionTitle, Toggle
 import { Coach } from '@/components/coach';
 import { Mascot, type Pose } from '@/components/mascot';
 import { Speedometer } from '@/components/speedometer';
+import { StepsAskCard, StepsCountCard, StepsFailedCard, StepsOffCard } from '@/components/steps-card';
+import { StepsSheet } from '@/components/steps-sheet';
+import { todayLocalISO } from '@/lib/dates';
+import { STEP_GOAL, stepWeek } from '@/lib/steps-core';
 import { space, type Palette } from '@/lib/theme';
 import { makeStyles, useTheme, useThemePreview } from '@/providers/theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +26,15 @@ export default function DesignPreview() {
   const [seed, setSeed] = useState(0);
   const [on, setOn] = useState(true);
   const [pose, setPose] = useState<Pose>('idle');
+  // Steps: a sample week (the phone's sensor isn't on web); "Walk" adds to today, as live updates do.
+  const today = todayLocalISO();
+  const [walked, setWalked] = useState(0);
+  const [stepGoal, setStepGoal] = useState<number>(STEP_GOAL.fallback);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const stepCounts = Object.fromEntries(
+    stepWeek(today).map((d, i) => [d, [6400, 11200, 8900, 0, 10050, 7600, 4200 + walked][i]]),
+  );
+  const yesterday = stepWeek(today)[5];
   // Values that jump on every "Move" so the trackers swing and throw particles.
   const at = (k: number) => (Math.sin(seed * 2.3 + k * 1.7) + 1) / 2;
   const hours = 16 * (seed === 0 ? 0.62 : at(5));
@@ -75,6 +88,53 @@ export default function DesignPreview() {
           <View style={{ height: space.md }} />
           <Button title="Move" onPress={() => setSeed((n) => n + 1)} />
         </Card>
+
+        <SectionTitle>Steps</SectionTitle>
+        <StepsCountCard
+          steps={stepCounts[today]}
+          goal={stepGoal}
+          day={today}
+          today={today}
+          counts={stepCounts}
+          onOpen={() => setStepsOpen(true)}
+        />
+        <StepsCountCard
+          steps={stepCounts[stepWeek(today)[1]]}
+          goal={stepGoal}
+          day={stepWeek(today)[1]}
+          today={today}
+          counts={stepCounts}
+          onOpen={() => setStepsOpen(true)}
+        />
+        <StepsCountCard
+          steps={stepCounts[yesterday]}
+          goal={stepGoal}
+          day={yesterday}
+          today={today}
+          counts={stepCounts}
+          onOpen={() => setStepsOpen(true)}
+        />
+        <StepsCountCard steps={null} goal={stepGoal} day={today} today={today} counts={null} onOpen={() => {}} />
+        <StepsAskCard onAsk={() => new Promise((r) => setTimeout(r, 1200))} onHide={() => {}} />
+        <StepsOffCard onHide={() => {}} />
+        <StepsFailedCard />
+        <View style={[s.row, { gap: space.sm }]}>
+          <View style={{ flex: 1 }}>
+            <Button title="Walk" variant="secondary" onPress={() => setWalked((n) => n + 700)} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button title="Week sheet" variant="secondary" onPress={() => setStepsOpen(true)} />
+          </View>
+        </View>
+        <StepsSheet
+          visible={stepsOpen}
+          onClose={() => setStepsOpen(false)}
+          counts={stepCounts}
+          today={today}
+          day={today}
+          goal={stepGoal}
+          onGoal={(g) => setStepGoal(Math.min(STEP_GOAL.max, Math.max(STEP_GOAL.min, g)))}
+        />
 
         <SectionTitle>Fasting dial</SectionTitle>
         <Card>

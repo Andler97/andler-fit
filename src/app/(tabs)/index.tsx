@@ -14,6 +14,7 @@ import {
   confirmAsync,
 } from '@/components/kit';
 import { CoachLines } from '@/components/coach';
+import { StepsSection, useSteps } from '@/components/steps-card';
 import { WeighInSheet } from '@/components/weigh-in-sheet';
 import { WeightCard } from '@/components/weight-card';
 import { useAuth } from '@/providers/auth';
@@ -51,6 +52,10 @@ export default function Today() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const request = useRef(0);
+  // The iPhone's steps (none on Android or web): read on focus, live while Today is open.
+  const steps = useSteps(uid, { live: true });
+  const stepsToday =
+    steps.available && !steps.hidden && steps.access === 'granted' && !steps.failed ? steps.counts?.[today] : undefined;
 
   const load = useCallback(async () => {
     if (!uid) return;
@@ -133,7 +138,7 @@ export default function Today() {
             refreshing={refreshing}
             onRefresh={async () => {
               setRefreshing(true);
-              await load();
+              await Promise.all([load(), steps.refresh()]);
               setRefreshing(false);
             }}
           />
@@ -199,6 +204,7 @@ export default function Today() {
               entries: entries.length,
               hour: new Date().getHours(),
               tipsOn: profile?.tips_enabled === true,
+              steps: stepsToday != null ? { count: stepsToday, goal: steps.goal } : null,
             })}
           />
         ) : null}
@@ -218,6 +224,8 @@ export default function Today() {
             swipes={swipes}
           />
         ))}
+
+        <StepsSection steps={steps} day={day} today={today} guard={tap} />
 
         {day <= today && loaded?.day === day ? (
           <>

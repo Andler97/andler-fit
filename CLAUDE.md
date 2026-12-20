@@ -44,7 +44,8 @@ illustrations (2–3 frame animations, muscle-group highlight) · Dietary quiz �
 answers + logged products to suggest foods/supplements for the coming week) · Tips push with random advice ·
 Chatbot · AI voice assistant ("Jarvis") · Android build · iOS build.
 **Seen on the board 2026-12-18** (newer cards and stickies): "Four languages: EN, BG, RU, UA" · "7-day meal plan
-section" · Integrate Apple Health / Android Health Connect step counting · a calisthenics course ($5/month) · store
+section" · Integrate Apple Health / Android Health Connect step counting (a first cut from the iPhone's own motion
+sensor is built: Steps below) · a calisthenics course ($5/month) · store
 go-to / disliked foods · Goal → Weight loss / Maintenance / Muscle gain → Lean bulk / Dirty bulk · stickies "✅ The
 end of the eating window… - Fasting shown in a 'speedometer' fashion - Ladies' fasting" (the speedometer is built;
 "Ladies' fasting" isn't specified anywhere, so it isn't built: ask the owner) and "✅ Omnivore / ✅ Vegetarian meal
@@ -109,6 +110,7 @@ export + delete as a P1 chore before any public launch.
 | Meal plans | ✅ web (2026-12-08), not yet on iPhone: tab with the first-visit pop-up, quiz (diet, likes, dislikes, food groups, disclaimer; foods by general name, no protein bars), plan view (day strip, meals with grams, "What we changed"; since 2026-12-19 "Foods you rarely eat": each quiz group answered Rarely with how often the shown week has it, ✅ web with the backend mocked, both themes and a vegetarian plan), rescale on goal change, **Log meal** (one insert of Grams entries on the plan day; rows checked) and the weekly **shopping list** (ticks on the device). Since 2026-12-09 weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 and are fitted to the targets (second snack, next-best swaps, repeated day, since 2026-12-19 the passing day that keeps the most food groups, live since `meal-plan` v4 (2026-12-20); ±7.5 % kcal, fat 18–35 %); since 2026-12-20, live in `meal-plan` v5 (deployed that day, byte-for-byte the repo's files; no live call seen yet), plans also put in foods for the quiz's Rarely groups the week lacks (nuts on an oat bowl or skyr, else a salad; legumes, whole grains and oily fish by swap), each with a line in "What we changed" (✅ web with the backend mocked, both themes, an omnivore and a vegetarian plan); dirty bulk says "Coming soon". Not yet seen in the app: a plan with a second snack or a repeated day, or a maintenance or lean-bulk plan (a vegetarian one only on web with the backend mocked). The AI path has never completed: the Anthropic account's credit balance is too low, so every plan so far is the rules fallback (`meal_plan_runs.outcome = 'fallback'`) |
 | Training (P2) | ✅ web (2026-12-19, backend mocked): **Training tab** (setup: 2–5 workouts a week, gear, level; the focus follows the goal), a weekly full-body plan built by rules from the curated library (not AI), this week's count, next up / pick another, history (tap for sets, delete). **Workout logger** (`/workout`): targets from last time, tick sets (a weighted set needs a weight), rest timer, hold/HIIT timers that chain rounds, a notification when the rest or hold ends with the logger off screen (scheduling tested with mocked modules only), swap for today, Finish → `log_workout` (payload checked in the mock), summary. **Personal bests**: a trophy on a set that beats the record (heaviest set, most reps or longest hold), "New best" with what it was in the summary, and an exercise **History** sheet (the record, a chart of each workout's top set, the latest workouts) from each logger card. The open workout lives on the phone until Finish. Migrations 0014–0018 applied. ⚠ The 65-exercise library is a draft Claude wrote, **not vetted**. Not on iPhone (haptics, keep-awake, number pads untested) |
 | Healthy tips (P3) | ✅ web (2026-12-19, backend mocked): **Profile → Daily tips** (off until switched on; switching on asks for notification permission), "Every day at 10:00" with the time sheet, today's tip, "not medical advice"; changes apply at once (rows checked in the mock). One local notification a day, 28 days queued and topped up at launch and on every return to the app (`src/lib/tips.ts`); a per-user deal so a day's tip is fixed and never the same category twice in a row (`src/lib/tips-core.ts`, `node docs/tips/check.mjs`). The Today coach's last line points to it while off. Migrations 0019–0020 applied (41 tips). ⚠ The tips are a draft Claude wrote, **not vetted**. Scheduling tested with mocked modules only (17 cases); never run on a device. Details and open decisions: `docs/tips/README.md` |
+| Steps (board: step counting) | ✅ web (2026-12-20): the design preview shows every steps card in both themes, and the week sheet's day taps and goal stepper work there; Today and Profile show no steps on web (mocked session, as intended). The hook's logic passes `node docs/steps/hook-check.cjs` (41 checks on mocked modules, incl. refreshes interrupted at every wait) and the day math `node docs/steps/check.mjs`. ⚠ **Never run on an iPhone**: Core Motion, the prompt in Expo Go and live counting are untested. What it is (owner approved 2026-12-20): the iPhone's own count from Core Motion via `expo-sensors`' Pedometer, in Expo Go. Today, under the meals: the viewed day's steps for the 7 days the phone keeps (today's live while Today is open), a mini week and a bar to the goal; tap for the week sheet (bars, the average of the full days, days at goal, the goal stepper). On today only: "Count your steps" (Not now / Show my steps; the iOS prompt comes only from that button or Profile's switch) or, when refused, "Steps are off" with Open Settings. Profile → Steps shows or hides them. The goal (1,000–40,000 in 500s; default 10,000 is **Claude's pick, not the owner's**) and the hide choice are per-user `andlerfit:` keys on the phone; steps are never stored or sent. They add no calories (the activity level already counts movement). The Today coach gets a steps line. ❌ Apple Health (Apple Watch steps, more than 7 days) needs the Apple Developer account; ❌ Android needs Health Connect and a dev build |
 | Themes (male / female) | ✅ web (2026-12-18, backend mocked in the browser): sign-in, onboarding (pills switch the theme live), Today, Fasting, design preview; `npx expo export` iOS + Android bundle. Earlier dark-only checks (2026-11-21) covered add-food, food detail + sheets, profile, edit goal. ✅ web (2026-12-20, backend mocked): the female theme on add-food (live, Search, Packaged, quick add), food detail and its portion and meal sheets, entry edit, scan (web shows the camera-permission screen), meal plans (pop-up, empty state, every quiz step, making, the error results, plan, Log meal, shopping list with ticks), the diary swipe, the month calendar, the weigh-in sheet, Profile's delete sheet and an `ErrorNote`; no screen hard-codes a color (none outside `src/lib/theme.ts`). Not seen: anything on iPhone (incl. `Appearance.setColorScheme` turning alerts/keyboard light for women in Expo Go, and the text cursor: no input sets `selectionColor`, so iOS likely draws its default blue in both themes) |
 | Tracker motion | ✅ web: progress bars, rings and the fasting dial glide 0 → value on mount and to each new value, with sparks (male) or bubbles (female) off the tip; reduced motion jumps and shows none. Not on iPhone (frame rate untested) |
 | Fasting speedometer | ✅ web: 240° dial as long as the fast, hour ticks, the fat-burning zone from 12 h shaded, pointer + progress arc, readout (hours into the fast, or the eating window's time left). Live every 30 s and from unsaved form edits |
@@ -142,6 +144,11 @@ export + delete as a P1 chore before any public launch.
 - One USDA Foundation row cached before 0005 ("Eggs, Grade A, Large, egg whole") is kept because a diary entry and
   a favorite use it, so it still shows in live search; the unused egg white / yolk rows were deleted (owner,
   2026-11-21). New searches don't add Foundation foods.
+- RN-web ignores `accessibilityState.checked` and the `accessibilityValue` object: radios also set `aria-checked`
+  (the kit's `Pill`, the steps week bars) and adjustables `aria-valuemin/max/now/text` (the step goal), or web
+  reads no state.
+- Steps: Apple Watch steps aren't counted (Core Motion counts the phone; the sheet says so). With Today left open
+  across midnight on a phone that doesn't move, steps keep the old day until the next step or return to the app.
 - RN-web renders `accessibilityRole="button"` as a real `<button>`: never nest one inside another (the meal
   card is a role-less, `accessible={false}` Pressable around the labelled + button). The kit's `Button` has the role
   too (since 2026-12-19, with its title as the label and disabled/busy state), so never put one inside a pressable
@@ -179,7 +186,7 @@ export + delete as a P1 chore before any public launch.
   `food-search` edge function. UI extras: `react-native-svg` (rings, dial, mascots), `@expo/vector-icons`
   (Ionicons), `react-native-reanimated` (tweens, particles, mascot poses, all on the UI thread), `expo-file-system` +
   `expo-sharing` (the data export's file and share sheet), `expo-keep-awake` (screen on during a workout),
-  `expo-haptics` (timer taps); all in Expo Go.
+  `expo-haptics` (timer taps), `expo-sensors` (Pedometer: the iPhone's step count); all in Expo Go.
 - Effects: no effects library on purpose. Sparks and bubbles are a small Reanimated particle pool
   (`src/components/fx/particles.tsx`) that runs in Expo Go and on web. If effects outgrow it, `@shopify/react-native-skia`
   (in Expo Go; web needs CanvasKit WASM loaded first) or `lottie-react-native` with free LottieFiles animations
@@ -266,6 +273,16 @@ npx eas-cli build --profile development --platform android   # cloud dev build (
   every return to the foreground; Profile after a change) tops the queue up, rebuilds it when the time, time zone or
   tip list changed, cancels on sign-out or when tips are off, never asks for permission and never touches the
   fasting or workout IDs. A profile that failed to load leaves the queue alone (unknown isn't "off").
+- Steps (`src/lib/steps.ts`): on iOS `Pedometer` is Core Motion. `getStepCountAsync(start, end)` answers for the
+  last 7 days only; `watchStepCount` counts from the moment it's called and stops in the background, so `useSteps`
+  starts the watch before reading the week and reads again on every focus and return. The Motion & Fitness prompt
+  comes only from "Show my steps" on Today or Profile's switch, never at launch. The `expo-sensors` plugin
+  (`app.json`) writes `NSMotionUsageDescription` for builds; Expo Go shows its own text. Android's pedometer keeps no
+  history, so the app doesn't use it and `app.json` blocks `ACTIVITY_RECOGNITION`, which `expo-sensors` adds.
+  `useSteps` lets only the latest refresh change anything (a generation number checked after every await; a blur,
+  the background and hiding bump it too): keep that pattern and run `node docs/steps/hook-check.cjs` after changes.
+- `confirmAsync(title, message, confirmText, destructive = true)`: pass `false` for something that can be undone
+  (Hide steps), so iOS doesn't draw the button red.
 - Fast Refresh after editing provider/client modules can log a bogus `useAuth must be used within an AuthProvider` on web; reload before treating it as a bug.
 
 ## Database
@@ -404,6 +421,8 @@ src/lib/            supabase, webcrypto, nutrition, goals, food (search/portions
                     training-core (plan builder, progression; pure), training (library, plan, history, draft, save),
                     workout-core (the open workout: ticks, timers, rests; pure),
                     tips-core (which tip on which day, delivery times; pure), tips (load, settings, notifications),
+                    steps-core (the week, day spans, goal, status lines; pure), steps (Core Motion: availability,
+                    permission, the week's counts, live steps; the goal and hide choice on the phone),
                     account (data export, account deletion), save-file (+ .web: share sheet / download)
 src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/ProgressBar/SelectSheet/Sheet/
                     DatePickerSheet/TimePickerSheet/confirmAsync/useTween/ErrorNote; Pill is a radio for screen readers),
@@ -413,7 +432,8 @@ src/components/     kit.tsx (Screen/Button/Card/Pill/Toggle/IconButton/Ring/Prog
                     coach.tsx (mascot + speech bubble), weight-chart.tsx, weight-card.tsx (Today),
                     weigh-in-sheet.tsx, training-setup.tsx (plan settings), workout-exercise.tsx (logger card),
                     exercise-history.tsx (an exercise's record, chart and workouts), progress-chart.tsx,
-                    tips-card.tsx (Profile → Daily tips)
+                    tips-card.tsx (Profile → Daily tips), steps-card.tsx (useSteps, Today's Steps section and cards),
+                    steps-sheet.tsx (the week and the goal), steps-settings.tsx (Profile → Steps)
 src/types/db.ts     hand-written row types
 supabase/migrations manifest + SQL
 supabase/functions  food-search, meal-plan (+ prompt.ts), delete-account, _shared/meal-plan-core.ts (Deno; excluded from the
@@ -425,6 +445,8 @@ docs/training/      README (how plans, progression and the logger work), exercis
                     build-exercise-seed.mjs (checks it, writes seed migrations)
 docs/tips/          README (daily tips), tips.json (the advice, DRAFT), build-tips-seed.mjs (checks it, writes seed
                     migrations), check.mjs (the deal, delivery times, queue upkeep)
+docs/steps/         check.mjs (the week, day spans across DST, goal, status lines), hook-check.cjs (useSteps and the
+                    cards on mocked modules: permission, live counts, overlapping refreshes, hiding)
 ```
 
 ## Do NOT touch
