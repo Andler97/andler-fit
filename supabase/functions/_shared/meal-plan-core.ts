@@ -74,6 +74,8 @@ export interface PlanItem {
   label?: Localized | null;
   /** Agent picks outside the approved list carry the reason no approved food could do. */
   reason?: string | null;
+  /** The quiz gap this food was put in for (closeGaps): almonds on an oat bowl for someone who rarely eats nuts. */
+  gap?: FoodGroupKey | null;
 }
 export interface PlanMeal {
   meal: MealKey;
@@ -831,17 +833,25 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The dish name after a swap: the old food's name in it becomes the new food's ("Oven salmon with beet salad" →
- * "Oven mackerel with beet salad", "Chicken chili…" → "Trout chili…"). Unchanged when the name doesn't mention
- * the old food.
+ * "Oven mackerel with beet salad", "Chicken chili…" → "Trout chili…", "…, salad, rice" → "…, salad, lentils").
+ * Unchanged when the name doesn't mention the old food.
  */
 export function renameDish(name: string, from: FoodFacts, to: FoodFacts): string {
   const old = dishWord(from);
   const next = dishWord(to);
   if (!old || !next) return name;
-  // "Chicken breast" is "chicken" in most dish names.
-  const words = /\s(breast|fillet|mince)$/i.test(old) ? [old, old.split(/\s+/)[0]] : [old];
-  for (const w of words) {
-    const m = new RegExp(`\\b${escapeRe(w)}(e?s)?\\b`, 'i').exec(name);
+  // Dish names often use a food's main word with some of its other words: "chicken" for "Chicken breast", "rice"
+  // for "White rice", "red beans" for "Red kidney beans" (which must not become "red lentils").
+  const parts = old.split(/\s+/).map(escapeRe);
+  const last = parts[parts.length - 1];
+  const patterns =
+    parts.length < 2
+      ? [last]
+      : /^(breast|fillet|mince)$/i.test(last)
+        ? [parts.join('\\s+'), parts[0]]
+        : [`(?:(?:${parts.slice(0, -1).join('|')})\\s+)*${last}`];
+  for (const p of patterns) {
+    const m = new RegExp(`\\b${p}(e?s)?\\b`, 'i').exec(name);
     if (!m) continue;
     let repl = m.index === 0 ? next.charAt(0).toUpperCase() + next.slice(1) : next.toLowerCase();
     if (m[1] && to.approved?.shopByCount) repl += 's';
@@ -1022,7 +1032,10 @@ export interface FittedPlan {
   ok: boolean;
   /** The week scaled to the targets; days that couldn't be fitted repeat a passing day (`repeat_of`). */
   days: PlanDay[];
-  /** Each day before scaling, its own meals (never a repeat), for later rescales. */
+  /**
+   * Each day before scaling, its own meals (never a repeat), for later rescales. Without the gap foods: a rescale
+   * closes the gaps again for its own targets (closeGaps), so nuts that fit 1,800 kcal don't stay on at 1,500.
+   */
   sourceDays: PlanDay[];
   validation: PlanValidation;
 }
@@ -1094,7 +1107,8 @@ function finishWeek(
 
 /**
  * Fits a week whose foods are already chosen (the agent's swaps, or a stored plan's source week for a rescale):
- * scales every day, adds a second snack where a day falls short, and repeats passing days in place of the rest.
+ * scales every day, adds a second snack where a day falls short, repeats passing days in place of the rest, and
+ * closes the quiz's gaps the week still has (closeGaps).
  */
 export function fitPlan(input: {
   book: FoodBook;
@@ -1103,19 +1117,26 @@ export function fitPlan(input: {
   category: PlanCategory;
   diet: Diet;
   disliked?: ReadonlySet<string>;
+  goTo?: ReadonlySet<string>;
+  /** The food groups the person eats rarely (quizGaps). */
+  gaps?: readonly FoodGroupKey[];
 }): FittedPlan {
   const { book, days, targets, category, diet } = input;
-  const ctx = { targets, category, diet, disliked: input.disliked ?? new Set<string>() };
+  const disliked = input.disliked ?? new Set<string>();
+  const ctx = { targets, category, diet, disliked };
   const pool = snackPool(days);
-  return finishWeek(book, days.map((d) => fitDay(book, cloneDay(d), ctx, pool)), ctx);
+  const fits = days.map((d) => fitDay(book, cloneDay(d), ctx, pool));
+  return closeGaps(book, fits, ctx, { disliked, goTo: input.goTo ?? new Set<string>(), diet, category }, input.gaps ?? []);
 }
 
 /**
  * The plan without AI (owner, 2026-12-09): the baseline with every disliked food (and, for a vegetarian, every meat
  * and fish) replaced by rules. Each day tries the best stand-ins first and, if the day can't be fitted to the
- * targets, up to the next two per item; then a second snack, then a repeated day (see fitPlan).
+ * targets, up to the next two per item; then a second snack, a repeated day and the quiz's gaps (see fitPlan).
  */
-export function buildRulesPlan(input: { book: FoodBook; days: PlanDay[]; targets: PlanTargets } & SwapRules): FittedPlan & {
+export function buildRulesPlan(
+  input: { book: FoodBook; days: PlanDay[]; targets: PlanTargets; gaps?: readonly FoodGroupKey[] } & SwapRules,
+): FittedPlan & {
   notes: string[];
 } {
   const { book, targets, category, diet } = input;
@@ -1157,8 +1178,236 @@ export function buildRulesPlan(input: { book: FoodBook; days: PlanDay[]; targets
     return best!.errors.length ? fitDay(book, best!.source, ctx, pool) : best!;
   });
 
-  const week = finishWeek(book, fits, ctx);
+  const week = closeGaps(book, fits, ctx, input, input.gaps ?? []);
   return { ...week, notes: swapNotes(book, input.days, week.sourceDays, input) };
+}
+
+// ---------- the quiz's gaps (owner, 2026-12-20: rules plans add foods for a gap the week doesn't cover) ----------
+
+/**
+ * How much of a group a week needs for someone who eats it rarely: the agent's rule 4 (meal-plan/prompt.ts) in
+ * numbers. Oily fish and legumes at least twice, nuts "a few times" (3 meals), whole grains "on most days" (4 days).
+ * Vegetables, fruit and dairy get no move: rule 4 keeps them as the baseline has them (W1: vegetables and dairy
+ * every day, fruit on 4 days).
+ */
+export const GAP_GOALS: Partial<Record<FoodGroupKey, { n: number; per: 'meals' | 'days' }>> = {
+  oily_fish: { n: 2, per: 'meals' },
+  legumes: { n: 2, per: 'meals' },
+  whole_grains: { n: 4, per: 'days' },
+  nuts: { n: 3, per: 'meals' },
+};
+
+/** Grams of nuts put on a meal that had none, before scaling (W1 uses 15–20 g). */
+const GAP_NUTS_G = 15;
+
+const foodTags = (book: FoodBook, id: string): string[] => book.get(id)?.approved?.tags ?? [];
+
+/** An oat bowl or skyr with fruit: fruit, no vegetables, and dairy as its only protein. Nuts belong there. */
+function isSweetMeal(book: FoodBook, meal: PlanMeal): boolean {
+  return (
+    meal.items.some((it) => it.role === 'fruit') &&
+    meal.items.every((it) => it.role !== 'veg' && (it.role !== 'protein' || foodTags(book, it.food_id).includes('dairy')))
+  );
+}
+
+/** A salad (by its name: "Big chicken salad", "Oven salmon with beet salad"): nuts go on it, or in place of its cheese. */
+const isSalad = (meal: PlanMeal) => /\bsalad\b/i.test(meal.name.en);
+
+/** Items a gap food may replace where the dish still works (rule 4: "in place of another carb", "another fat"). */
+function gapReplaceable(book: FoodBook, meal: PlanMeal, item: PlanItem, group: FoodGroupKey): boolean {
+  const tags = foodTags(book, item.food_id);
+  const main = meal.meal === 'lunch' || meal.meal === 'dinner';
+  switch (group) {
+    case 'oily_fish': // a lean fillet: hake, cod, sea bream
+      return main && item.role === 'protein' && tags.includes('lean_fish');
+    case 'legumes':
+    case 'whole_grains': // a refined cooked side: rice, potatoes
+      return main && item.role === 'carb' && tags.includes('cooked') && !tags.includes('legume') && !tags.includes('whole_grain');
+    case 'nuts': // dark chocolate on skyr with fruit, the cheese on a salad; never the cooking fat
+      if (item.role !== 'fat' || tags.includes('nuts') || tags.includes('cooking_fat')) return false;
+      return isSalad(meal) || (isSweetMeal(book, meal) && !tags.includes('dairy'));
+    default:
+      return false;
+  }
+}
+
+/** The nut a gap move uses: a go-to one, else the one the week has most of (one more thing to shop for, not two). */
+function nutToAdd(book: FoodBook, rules: SwapRules, week: PlanDay[]): string | null {
+  const grams = new Map<string, number>();
+  for (const d of week) for (const m of d.meals) for (const it of m.items) grams.set(it.food_id, (grams.get(it.food_id) ?? 0) + it.grams);
+  let best: { f: FoodFacts; score: number } | null = null;
+  for (const f of book.values()) {
+    if (rules.disliked.has(f.id) || !canUse(f, 'fat', rules.diet, rules.category) || !f.approved!.tags.includes('nuts')) continue;
+    const score = (rules.goTo.has(f.id) ? 1e6 : 0) + (grams.get(f.id) ?? 0);
+    // Ties by name, so the pick doesn't depend on the order the foods were loaded in.
+    if (!best || score > best.score || (score === best.score && f.approved!.nameEn < best.f.approved!.nameEn)) best = { f, score };
+  }
+  return best?.f.id ?? null;
+}
+
+/** "Oat bowl with blueberries and kiwi" + almonds → "Oat bowl with blueberries, kiwi and almonds". */
+function dishWith(name: string, word: string): string {
+  if (new RegExp(`\\b${escapeRe(word)}\\b`, 'i').test(name)) return name;
+  const w = name.indexOf(' with ');
+  if (w < 0) return `${name} with ${word}`;
+  const and = name.lastIndexOf(' and ');
+  return and > w ? `${name.slice(0, and)}, ${name.slice(and + 5)} and ${word}` : `${name} and ${word}`;
+}
+
+interface GapMove {
+  /** Index into the week's fits. */
+  day: number;
+  meal: number;
+  /** The item to replace; null puts the food on the meal as one more item. */
+  item: number | null;
+  food: string;
+}
+
+/** A meal's identity across scaling (scaleDay copies meals and may drop snacks). */
+const mealId = (m: PlanMeal) => `${m.meal}|${m.ref ?? m.name.en}|${m.added ? 1 : 0}`;
+
+/**
+ * Moves that could put a group into the week, best first: on days without it, then on the rest. Nuts go on a sweet
+ * meal (in place of its dark chocolate, else added), then on a salad (added, else in place of its cheese: rule 4
+ * keeps dairy where it can); the other groups swap like for like. Only days that pass on their own (a day that can't
+ * be fitted shows another day's meals) and meals the scaled day still has (not a dropped snack) are tried.
+ */
+function gapMoves(book: FoodBook, fits: DayFit[], group: FoodGroupKey, rules: SwapRules, week: PlanDay[]): GapMove[] {
+  const ranked: { move: GapMove; rank: number }[] = [];
+  const nut = group === 'nuts' ? nutToAdd(book, rules, week) : null;
+  fits.forEach((fit, day) => {
+    if (fit.errors.length) return;
+    const shown = new Set(fit.day.meals.map(mealId));
+    const later = fit.day.meals.some((m) => m.items.some((it) => inFoodGroup(book, it, group))) ? 4 : 0;
+    fit.source.meals.forEach((m, meal) => {
+      if (!shown.has(mealId(m)) || m.items.some((it) => inFoodGroup(book, it, group))) return;
+      if (group === 'nuts') {
+        const sweet = isSweetMeal(book, m);
+        if (!nut || (!sweet && !isSalad(m))) return;
+        m.items.forEach((it, item) => {
+          if (gapReplaceable(book, m, it, group)) ranked.push({ move: { day, meal, item, food: nut }, rank: later + (sweet ? 0 : 3) });
+        });
+        ranked.push({ move: { day, meal, item: null, food: nut }, rank: later + (sweet ? 1 : 2) });
+        return;
+      }
+      m.items.forEach((it, item) => {
+        if (!gapReplaceable(book, m, it, group)) return;
+        const foods = rankSubstitutes(book, it, rules).filter((id) => inFoodGroup(book, { food_id: id, role: it.role }, group));
+        for (const food of foods.slice(0, 2)) ranked.push({ move: { day, meal, item, food }, rank: later });
+      });
+    });
+  });
+  // A stable sort keeps day, meal and stand-in order within a rank.
+  return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.move);
+}
+
+/** The day's source with one gap move made, the new food marked with its gap. */
+function withGapMove(book: FoodBook, source: PlanDay, move: GapMove, group: FoodGroupKey): PlanDay {
+  const day = cloneDay(source);
+  const meal = day.meals[move.meal];
+  if (move.item == null) {
+    const f = book.get(move.food)!;
+    const item: PlanItem = { food_id: move.food, grams: GAP_NUTS_G, role: f.approved?.role ?? 'fat', label: null, reason: null, gap: group };
+    meal.items.push({ ...item, grams: roundGrams(GAP_NUTS_G, boundsFor(book, item)) });
+    meal.name = { en: dishWith(meal.name.en, dishWord(f).toLowerCase()), bg: null };
+    meal.display = null;
+  } else {
+    swapInMeal(book, meal, move.item, move.food);
+    meal.items[move.item].gap = group;
+  }
+  return day;
+}
+
+/** A group's count toward its goal: meals, or days for whole grains. */
+function gapCount(book: FoodBook, days: PlanDay[], group: FoodGroupKey): number {
+  const w = foodGroupWeek(book, days, group);
+  return GAP_GOALS[group]?.per === 'days' ? w.days : w.meals;
+}
+
+/**
+ * Finishes the week (finishWeek), then closes the quiz's gaps it still has (rule 4, by rules): for each group the
+ * person eats rarely and the shown week has less of than GAP_GOALS, one move at a time (gapMoves) until the goal is
+ * met or no move is left. A move is kept only if its day still passes, the week stays valid, the group's count rises
+ * and no quiz group loses a meal (adding nuts mustn't push out the fruit snack). A week that already covers a gap,
+ * or can't be fitted at all, is left as it is. The source days it returns are the ones it was given (FittedPlan).
+ */
+function closeGaps(
+  book: FoodBook,
+  fits: DayFit[],
+  ctx: { targets: PlanTargets; category: PlanCategory; diet: Diet; disliked: ReadonlySet<string> },
+  rules: SwapRules,
+  gaps: readonly FoodGroupKey[],
+): FittedPlan {
+  let week = finishWeek(book, fits, ctx);
+  const groups = QUIZ_FOOD_GROUPS.map((g) => g.key).filter((g) => GAP_GOALS[g] && gaps.includes(g));
+  if (!week.ok || !groups.length) return week;
+  const groupMealCounts = (days: PlanDay[]) => QUIZ_FOOD_GROUPS.map((g) => foodGroupWeek(book, days, g.key).meals);
+  let current = fits;
+  for (const group of groups) {
+    while (gapCount(book, week.days, group) < GAP_GOALS[group]!.n) {
+      let moved = false;
+      for (const move of gapMoves(book, current, group, rules, week.days)) {
+        const fit = judgeDay(book, withGapMove(book, current[move.day].source, move, group), ctx.targets, ctx.category, ctx.diet, ctx.disliked);
+        if (fit.errors.length) continue;
+        const next = current.map((f, i) => (i === move.day ? fit : f));
+        const nextWeek = finishWeek(book, next, ctx);
+        if (!nextWeek.ok || gapCount(book, nextWeek.days, group) <= gapCount(book, week.days, group)) continue;
+        const before = groupMealCounts(week.days);
+        if (groupMealCounts(nextWeek.days).some((n, g) => n < before[g])) continue;
+        current = next;
+        week = nextWeek;
+        moved = true;
+        break;
+      }
+      if (!moved) break;
+    }
+  }
+  return { ...week, sourceDays: fits.map((f) => f.source) };
+}
+
+/** The words for a group in "since you rarely eat …". */
+const GAP_WORDS: Partial<Record<FoodGroupKey, string>> = {
+  oily_fish: 'oily fish',
+  legumes: 'beans, lentils or chickpeas',
+  whole_grains: 'whole grains',
+  nuts: 'nuts and seeds',
+};
+
+/** "day 2", "days 2 and 7", "days 1, 3 and 5". */
+function dayList(days: number[]): string {
+  return days.length === 1 ? `day ${days[0]}` : `days ${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`;
+}
+
+/**
+ * Lines for "What we changed" about the foods put in for the quiz's gaps (closeGaps), one per group: "Almonds on days
+ * 2 and 7, since you rarely eat nuts and seeds." Read from the plan as shown, so a repeated day counts too.
+ */
+export function gapNotes(book: FoodBook, days: PlanDay[]): string[] {
+  const groups = new Map<FoodGroupKey, Map<string, Set<number>>>();
+  for (const d of days) {
+    for (const m of d.meals) {
+      for (const it of m.items) {
+        if (!it.gap) continue;
+        const f = book.get(it.food_id);
+        const name = f ? (f.approved?.quizEn ?? dishWord(f)) : foodName(book, it.food_id);
+        if (!groups.has(it.gap)) groups.set(it.gap, new Map());
+        const foods = groups.get(it.gap)!;
+        if (!foods.has(name)) foods.set(name, new Set());
+        foods.get(name)!.add(d.day);
+      }
+    }
+  }
+  const notes: string[] = [];
+  for (const { key } of QUIZ_FOOD_GROUPS) {
+    const foods = groups.get(key);
+    if (!foods) continue;
+    const parts = [...foods].map(([name, ds], i) => {
+      const shown = i ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+      return `${shown} on ${dayList([...ds].sort((a, b) => a - b))}`;
+    });
+    notes.push(`${parts.join(' and ')}, since you rarely eat ${GAP_WORDS[key] ?? key.replace('_', ' ')}.`);
+  }
+  return notes;
 }
 
 /** "Replaced foods you don't eat: Egg → Firm tofu; …" and the vegetarian swaps, from the baseline and the result. */
@@ -1185,12 +1434,10 @@ function swapNotes(book: FoodBook, before: PlanDay[], after: PlanDay[], rules: S
 
 /** Lines for "What we changed" about how the week was fitted: second snacks and repeated days. */
 export function fitNotes(days: PlanDay[]): string[] {
-  const list = (ns: number[]) =>
-    ns.length === 1 ? `day ${ns[0]}` : `days ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
   const notes: string[] = [];
   const added = days.filter((d) => d.meals.some((m) => m.added)).map((d) => d.day);
   if (added.length) {
-    notes.push(`A second snack on ${list(added)}, so ${added.length > 1 ? 'those days reach' : 'that day reaches'} your calories.`);
+    notes.push(`A second snack on ${dayList(added)}, so ${added.length > 1 ? 'those days reach' : 'that day reaches'} your calories.`);
   }
   const repeats = days.filter((d) => d.repeat_of);
   if (repeats.length) {

@@ -1,7 +1,8 @@
-// Checks two week-level rules in supabase/functions/_shared/meal-plan-core.ts:
+// Checks the week-level rules in supabase/functions/_shared/meal-plan-core.ts:
 // - which passing day a day that can't be fitted repeats (finishWeek: never one day twice, then the pick that keeps
 //   the most of the coach's week by food group), on W1 rules plans for 576 body types, 3 categories and both diets;
-// - the plan view's "Foods you rarely eat" rows (quizGaps, foodGroupWeek, gapRows).
+// - the plan view's "Foods you rarely eat" rows (quizGaps, foodGroupWeek, gapRows);
+// - the foods put in for those gaps (closeGaps, GAP_GOALS, gapNotes) and the dish names swaps leave (renameDish).
 //
 //   node docs/meal-plans/check-week.mts
 //
@@ -15,8 +16,13 @@ import {
   buildRulesPlan,
   fitPlan,
   foodGroupWeek,
+  GAP_GOALS,
+  gapNotes,
   gapRows,
+  QUIZ_FOOD_GROUPS,
   quizGaps,
+  renameDish,
+  swapDislikesByRules,
   type ApprovedFood,
   type FoodBook,
   type FoodFacts,
@@ -184,7 +190,7 @@ for (const category of ['weight_loss', 'maintenance', 'lean_bulk'] as PlanCatego
     // Legumes are on two of W1's days: a repeat keeps them unless both days fail.
     check(`${category} ${diet}: legumes in 2+ meals`, legumeShort <= Math.ceil(plans * 0.01), `${legumeShort} of ${plans} plans`);
     summary.push(
-      `${`${category} ${diet}`.padEnd(23)} ${plans} plans, ${withRepeats} with a repeated day; legumes under 2 meals: ${legumeShort}; nuts under 2 meals: ${nutShort}`,
+      `${`${category} ${diet}`.padEnd(23)} ${plans} plans, ${withRepeats} with a repeated day; legumes under 2 meals: ${legumeShort}; nuts under 2 meals (no gaps asked): ${nutShort}`,
     );
   }
 }
@@ -197,6 +203,161 @@ for (const p of people) {
 }
 check('fitPlan: repeats copy distinct days', fitBad === 0, `${fitBad} plans`);
 
+// 5. Gap foods (closeGaps): rules plans for someone who rarely eats oily fish, legumes, whole grains and nuts.
+const GAPS: FoodGroupKey[] = ['oily_fish', 'legumes', 'whole_grains', 'nuts'];
+const goalCount = (days: PlanDay[], g: FoodGroupKey) => {
+  const w = foodGroupWeek(fb, days, g);
+  return GAP_GOALS[g]!.per === 'days' ? w.days : w.meals;
+};
+const groupMeals = (days: PlanDay[]) => QUIZ_FOOD_GROUPS.map((g) => foodGroupWeek(fb, days, g.key).meals);
+const gapItems = (days: PlanDay[]) => days.flatMap((d) => d.meals.flatMap((m) => m.items.filter((i) => i.gap)));
+const gapSummary: string[] = [];
+for (const category of ['weight_loss', 'maintenance', 'lean_bulk'] as PlanCategory[]) {
+  for (const diet of ['omnivore', 'vegetarian'] as const) {
+    const gaps = quizGaps(Object.fromEntries(GAPS.map((g) => [g, 'rarely'])), diet);
+    let lost = 0;
+    let worse = 0;
+    let changedCovered = 0;
+    let markedSource = 0;
+    let badMark = 0;
+    let plans = 0;
+    const short: Record<string, number> = {};
+    const shortBefore: Record<string, number> = {};
+    for (const p of people) {
+      const input = { book: fb, days: baseline, targets: targetsFor(p, category), disliked: new Set<string>(), goTo: new Set<string>(), diet, category };
+      const a = buildRulesPlan(input);
+      const b = buildRulesPlan({ ...input, gaps });
+      if (a.ok !== b.ok) lost++;
+      if (!b.ok) continue;
+      plans++;
+      // Never less of any quiz group than the coach's week as fitted, in meals.
+      const before = groupMeals(a.days);
+      if (groupMeals(b.days).some((n, g) => n < before[g])) worse++;
+      // A week that already covers every gap is left as it is.
+      if (gaps.every((g) => goalCount(a.days, g) >= GAP_GOALS[g]!.n) && JSON.stringify(a.days) !== JSON.stringify(b.days)) changedCovered++;
+      // Stored source days stay without gap foods, so a rescale closes the gaps for its own targets.
+      if (gapItems(b.sourceDays).length) markedSource++;
+      if (gapItems(b.days).some((i) => !gaps.includes(i.gap!) || !foodGroupWeek(fb, [{ day: 1, meals: [{ meal: 'snack', name: { en: '' }, items: [i] }] }], i.gap!).meals)) badMark++;
+      for (const g of gaps) {
+        if (goalCount(a.days, g) < GAP_GOALS[g]!.n) shortBefore[g] = (shortBefore[g] ?? 0) + 1;
+        if (goalCount(b.days, g) < GAP_GOALS[g]!.n) short[g] = (short[g] ?? 0) + 1;
+      }
+    }
+    const at = `${category} ${diet}`;
+    check(`${at}: gap foods lose no plan`, lost === 0, `${lost} plans`);
+    check(`${at}: gap foods take no quiz group away`, worse === 0, `${worse} plans`);
+    check(`${at}: a covered week is left as it is`, changedCovered === 0, `${changedCovered} plans`);
+    check(`${at}: source days carry no gap foods`, markedSource === 0, `${markedSource} plans`);
+    check(`${at}: gap foods belong to their gap`, badMark === 0, `${badMark} plans`);
+    // W1 covers oily fish, legumes and whole grains; nuts are short where a low-kcal day drops its nut snack. Heavy
+    // vegetarians at the kcal floor have no room left on any day (about 6 % of vegetarian weight-loss plans).
+    for (const g of gaps) {
+      check(`${at}: ${g} at its goal in 94 %+ of plans`, (short[g] ?? 0) <= Math.floor(plans * 0.06), `${short[g]} of ${plans} short`);
+    }
+    gapSummary.push(`${at.padEnd(23)} under the goal before → after: ${gaps.map((g) => `${g} ${shortBefore[g] ?? 0} → ${short[g] ?? 0}`).join(', ')}`);
+  }
+}
+
+// The other moves, on weeks that lack the group (as an agent's week might): fitPlan closes the gap with a swap.
+const variant = (map: Record<string, string>) =>
+  baseline.map((d) => ({ ...d, meals: d.meals.map((m) => ({ ...m, items: m.items.map((it) => ({ ...it, food_id: map[it.food_id] ?? it.food_id })) })) }));
+const lacking: [FoodGroupKey, Record<string, string>][] = [
+  ['legumes', { red_beans: 'rice_cooked' }],
+  ['oily_fish', { salmon: 'hake', mackerel: 'cod', sea_bass: 'pangasius', smoked_salmon: 'cottage_cheese' }],
+  ['whole_grains', { oats: 'rusk', rye_sourdough: 'rusk', rice_cake: 'rusk' }],
+];
+for (const [group, map] of lacking) {
+  for (const diet of group === 'oily_fish' ? (['omnivore'] as const) : (['omnivore', 'vegetarian'] as const)) {
+    let plans = 0;
+    let lost = 0;
+    let short = 0;
+    for (const category of ['weight_loss', 'maintenance', 'lean_bulk'] as PlanCategory[]) {
+      const rules = { disliked: new Set<string>(), goTo: new Set<string>(), diet, category };
+      const days = diet === 'vegetarian' ? swapDislikesByRules({ book: fb, days: variant(map), ...rules }).days : variant(map);
+      for (const p of people) {
+        const input = { book: fb, days, targets: targetsFor(p, category), category, diet };
+        const a = fitPlan(input);
+        const b = fitPlan({ ...input, gaps: [group] });
+        if (a.ok !== b.ok) lost++;
+        if (!b.ok) continue;
+        plans++;
+        if (goalCount(b.days, group) < GAP_GOALS[group]!.n) short++;
+      }
+    }
+    check(`${group} ${diet}, a week without it: no plan lost`, lost === 0, `${lost} plans`);
+    check(`${group} ${diet}, a week without it: at its goal in 99 %+ of plans`, short <= Math.floor(plans * 0.01), `${short} of ${plans} short`);
+    gapSummary.push(`${`${group} ${diet}`.padEnd(23)} from a week without it: ${short} of ${plans} plans under the goal`);
+  }
+}
+
+// One plan in full: a weight-loss omnivore at 1,500 kcal loses W1's nut snack on day 2; skyr gets cashews instead of
+// dark chocolate on day 5 (cashews: the nut the week has most of).
+const one = buildRulesPlan({
+  book: fb,
+  days: baseline,
+  targets: targetsFor({ sex: 'male', kg: 80, cm: 155, age: 25, activity: 1.2 }, 'weight_loss'),
+  disliked: new Set(),
+  goTo: new Set(),
+  diet: 'omnivore',
+  category: 'weight_loss',
+  gaps: ['nuts'],
+});
+const d5snack = one.days[4].meals.find((m) => m.meal === 'snack');
+check(
+  'day 5 snack: dark chocolate → cashews',
+  d5snack?.name.en === 'Skyr with raspberries and cashews' && !!d5snack.items.find((i) => i.food_id === 'cashews' && i.gap === 'nuts'),
+  JSON.stringify(d5snack),
+);
+check('gap note', same(gapNotes(fb, one.days), ['Cashews on day 5, since you rarely eat nuts and seeds.']), JSON.stringify(gapNotes(fb, one.days)));
+const goTo = buildRulesPlan({
+  book: fb,
+  days: baseline,
+  targets: targetsFor({ sex: 'male', kg: 80, cm: 155, age: 25, activity: 1.2 }, 'weight_loss'),
+  disliked: new Set(['cashews']),
+  goTo: new Set(['walnuts']),
+  diet: 'omnivore',
+  category: 'weight_loss',
+  gaps: ['nuts'],
+});
+const goToNuts = [...new Set(gapItems(goTo.days).map((i) => i.food_id))];
+check('a go-to nut comes first, a disliked one never', same(goToNuts, ['walnuts']) && !JSON.stringify(goTo.days).includes('"cashews"'), JSON.stringify(goToNuts));
+
+// gapNotes wording: one line per group, foods with their days, a repeated day counted.
+const noted: PlanDay[] = [1, 2, 3].map((day) => ({
+  day,
+  meals: [
+    {
+      meal: 'breakfast' as const,
+      name: { en: 'Oat bowl' },
+      items: [item('oats', 40, 'carb'), ...(day !== 2 ? [{ ...item('almonds', 15, 'fat'), gap: 'nuts' as const }] : [])],
+    },
+    { meal: 'dinner' as const, name: { en: 'Dinner' }, items: [...(day === 2 ? [{ ...item('lentils_cooked', 150, 'carb'), gap: 'legumes' as const }] : [])] },
+  ],
+}));
+noted.push({ ...noted[0], day: 4, repeat_of: 1 });
+check(
+  'gap notes: one line per group, days listed',
+  same(gapNotes(fb, noted), ['Lentils on day 2, since you rarely eat beans, lentils or chickpeas.', 'Almonds on days 1, 3 and 4, since you rarely eat nuts and seeds.']),
+  JSON.stringify(gapNotes(fb, noted)),
+);
+
+// 6. Dish names after a swap use the food's main word and the words that go with it.
+const renamed = (name: string, from: string, to: string) => renameDish(name, fb.get(from)!, fb.get(to)!);
+const names: [string, string, string, string][] = [
+  ['Chicken chili with red beans', 'red_beans', 'lentils_cooked', 'Chicken chili with lentils'],
+  ['Tortilla with chicken and beans', 'red_beans', 'chickpeas_cooked', 'Tortilla with chicken and chickpeas'],
+  ['Chicken breast with onion and garlic, salad, rice', 'rice_cooked', 'quinoa_cooked', 'Chicken breast with onion and garlic, salad, quinoa'],
+  ['Big chicken salad', 'chicken_breast', 'tofu_firm', 'Big firm tofu salad'],
+  ['Oven salmon with beet salad', 'salmon', 'trout', 'Oven trout with beet salad'],
+  ['Skyr with raspberries and dark chocolate', 'dark_chocolate_80', 'almonds', 'Skyr with raspberries and almonds'],
+  ['Hake with lemon and broccoli', 'potato_boiled', 'lentils_cooked', 'Hake with lemon and broccoli'],
+];
+for (const [name, from, to, want] of names) {
+  const got = renamed(name, from, to);
+  check(`rename "${name}" (${from} → ${to})`, got === want, got);
+}
+
 console.log(summary.join('\n'));
+console.log(gapSummary.join('\n'));
 console.log(`\n${passed} checks passed${failed ? `, ${failed} failed` : ''}.`);
 process.exit(failed ? 1 : 0);

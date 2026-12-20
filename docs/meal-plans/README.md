@@ -24,7 +24,7 @@ to it: omnivore ✅, vegetarian ✅, lactose-free and allergen-free plans not ye
 | `approved-foods.json` | The approved food list (owner, 2026-12-08): English name (no Bulgarian words), Bulgarian name, quiz name (`quizEn`) and whether the quiz lists it (`inQuiz`), role, gram bounds and step, piece size, shopping group, tags |
 | `build-approved-seed.mjs` | Builds `0010_seed_meal_plan_foods.sql` from `approved-foods.json` (`--write`); skips `pending` foods |
 | `scale-w1.mts` | Fits W1 to the calibration people the way the app does (`fitPlan`: scaling, second snacks, repeated days, validation; `node docs/meal-plans/scale-w1.mts`, `--category`, `--person N --detail`) |
-| `check-week.mts` | Checks which day a repeated day copies and the plan view's "Foods you rarely eat" rows, on W1 rules plans for 576 body types (`node docs/meal-plans/check-week.mts`) |
+| `check-week.mts` | Checks which day a repeated day copies, the plan view's "Foods you rarely eat" rows, the foods put in for those gaps and dish names after a swap, on W1 rules plans for 576 body types (`node docs/meal-plans/check-week.mts`) |
 
 ## In the app (built 2026-12-08)
 
@@ -51,18 +51,32 @@ A plan never fails over one hard day. Code fits the week in this order (`fitPlan
    then the fewest food-group meals lost (oily fish, legumes, nuts, whole grains, fruit, dairy; losing one of W1's
    two legume meals costs more than one of its three nut snacks), then the earliest days. Before, it took the
    passing days in order, which cut legumes to one meal in 71 of 556 weight-loss plans (30 vegetarian); now none.
+5. **Gap foods** (2026-12-20), for each group the quiz answered "Rarely" that the fitted week (its repeats included)
+   has less of than the agent's rule 4 asks (`GAP_GOALS`: oily fish and legumes in 2 meals, nuts in 3, whole grains
+   on 4 days; vegetables, fruit and dairy stay as W1 has them). One move at a time (`closeGaps`), kept only if its
+   day still passes, the week stays valid, the group's count rises and no quiz group loses a meal. Nuts go on a
+   sweet meal (in place of its dark chocolate, else added: "Oat bowl with blueberries, kiwi and almonds"), then on
+   a salad (added, else in place of its cheese, which rule 4 would rather keep); the nut is a go-to one, else the
+   one the week has most of. Legumes and whole grains replace a refined cooked side (rice, potatoes) at lunch or
+   dinner; oily fish replaces a lean fillet. Days that pass on their own are tried first where the group is
+   missing. Each new food carries `gap`; the stored `source_days` don't, so a rescale closes the gaps again for its
+   own targets. Rules plans and the agent's plan (after its fit) both get this step.
 
-"What we changed" says which foods were replaced and which days got a second snack or repeat another day.
+"What we changed" says which foods were replaced, which foods were put in for a gap ("Cashews on day 5, since you
+rarely eat nuts and seeds.", `gapNotes`) and which days got a second snack or repeat another day.
 
 **Foods you rarely eat** (2026-12-19). The quiz says "Whatever you eat rarely, your week will have more of." The
 plan view lists each group answered "Rarely" (oily fish for omnivores only) with how often the shown week has it:
 meals for oily fish, legumes and nuts, days for whole grains, fruit and dairy, the lightest day's grams for
 vegetables, and the foods by their quiz names (`quizGaps`, `foodGroupWeek`, `gapRows` in the core). It's computed
 from the plan as shown, so it stays right after a rescale and for agent plans. W1 as written: oily fish 5 meals,
-legumes 2, nuts 3, whole grains 6 days, fruit 4 days, dairy and at least 400 g of vegetables every day. Rules plans
-don't add foods for a gap (the agent's prompt does, rule 4); they rely on W1 covering it. The one weak spot: a day
-over its kcal at every item's minimum drops its snack (`scaleDay`), and two of W1's nut meals are snacks, so 136 of
-556 vegetarian weight-loss plans have nuts in under 2 meals (the row then says "1 meal" or "None this week").
+legumes 2, nuts 3, whole grains 6 days, fruit 4 days, dairy and at least 400 g of vegetables every day. A day over
+its kcal at every item's minimum drops its snack (`scaleDay`), and two of W1's nut meals are snacks, so before gap
+foods (step 5) 446 of 3,415 plans had nuts in under 3 meals. With every gap asked, measured on the 576 body types:
+W1 still covers oily fish, legumes and whole grains, and nuts are under 3 meals in 34 plans (32 of 556 vegetarian
+weight-loss plans, 2 vegetarian maintenance ones), all heavy users near the kcal floor whose days have no room
+left (skyr and cottage cheese already at 400 g); the row then says so. Weeks without legumes, oily fish or whole
+grains, as an agent's week might be, reach the goal in all but 5 of about 8,400 plans.
 Validation: every day within ±7.5 % of the kcal target, protein ≥ 95 %, fat 18–35 % of kcal.
 
 **Coverage.** Weight loss, maintenance and lean bulk, omnivore and vegetarian, all start from W1 (`pickBaseline`:

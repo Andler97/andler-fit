@@ -125,7 +125,8 @@ the scaling:
    target can't be reached inside them, add or drop a snack, or swap in a denser or lighter library meal. The
    app (owner, 2026-12-09) drops snacks on a day that is over, adds another day's snack as a second one on a day
    that is short, tries the next-best stand-ins for swapped foods, and repeats a day that fits in place of one
-   that doesn't (when at least 4 of 7 fit; the one closest in food groups). See `README.md`, "Fitting a week".
+   that doesn't (when at least 4 of 7 fit; the one closest in food groups), then puts in foods for the groups the
+   quiz marks "Rarely" where the week has too little (2026-12-20). See `README.md`, "Fitting a week".
 8. Check every day the way `check-plan.mjs` does: within ±7.5 % of the kcal target, protein ≥ 95 % of
    target, fat 18–35 % of kcal (owner, 2026-12-09; was ±5 % and 20–35 %), each meal near the diary's share
    where possible.

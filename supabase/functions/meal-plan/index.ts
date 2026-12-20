@@ -2,10 +2,11 @@
 //
 //   { action: 'generate', quiz }  saves the quiz answers and makes a new plan: the category's baseline (or its
 //                                 stand-in, pickBaseline), adapted by Claude (swaps within the approved food list),
-//                                 fitted to the user's targets and validated in code (fitPlan). Retries once with the
-//                                 errors, then falls back to the rules plan (buildRulesPlan, no AI). 3 plans per user
-//                                 per day; runs that end without a plan don't count (owner, 2026-12-09).
-//   { action: 'rescale' }         refits the active plan to the current goal targets, without AI.
+//                                 fitted to the user's targets, given foods for the quiz's gaps it still lacks and
+//                                 validated in code (fitPlan). Retries once with the errors, then falls back to the
+//                                 rules plan (buildRulesPlan, no AI). 3 plans per user per day; runs that end without
+//                                 a plan don't count (owner, 2026-12-09).
+//   { action: 'rescale' }         refits the active plan to the current goal targets (and the quiz's gaps), without AI.
 //
 // Answers: { status: 'ok', plan } | { status: 'unsupported', reason: 'baseline' | 'targets', ... }
 //        | { status: 'failed', error } | { status: 'category_changed', category } | { status: 'none' }
@@ -29,6 +30,7 @@ import {
   pickBaseline,
   planFoodIds,
   QUIZ_FOOD_GROUPS,
+  quizGaps,
   swapInMeal,
   type ApprovedRowLike,
   type Diet,
@@ -247,6 +249,7 @@ async function generate(admin: Admin, userId: string, rawQuiz: unknown) {
   try {
     const disliked = new Set(quiz.disliked_foods);
     const goTo = new Set(quiz.go_to_foods);
+    const gaps = quizGaps(quiz.food_groups, quiz.diet);
     let result: { source: 'agent' | 'fallback'; days: PlanDay[]; sourceDays: PlanDay[]; validation: PlanValidation; notes: string[] } | null =
       null;
     let detail = '';
@@ -266,7 +269,7 @@ async function generate(admin: Admin, userId: string, rawQuiz: unknown) {
     }
 
     if (!result) {
-      const rules = buildRulesPlan({ book, days: baseline.days, targets, disliked, goTo, diet: quiz.diet, category });
+      const rules = buildRulesPlan({ book, days: baseline.days, targets, disliked, goTo, gaps, diet: quiz.diet, category });
       if (rules.ok) {
         result = { source: 'fallback', days: rules.days, sourceDays: rules.sourceDays, validation: rules.validation, notes: rules.notes };
       } else {
@@ -457,6 +460,8 @@ async function runAgent(input: {
     { role: 'user', content: userMessage({ book, idToCode, quiz, category, targets, days: scaledBase }) },
   ];
   const disliked = new Set(quiz.disliked_foods);
+  const goTo = new Set(quiz.go_to_foods);
+  const gaps = quizGaps(quiz.food_groups, quiz.diet);
   const started = Date.now();
   let detail = '';
 
@@ -495,7 +500,8 @@ async function runAgent(input: {
     }
 
     const applied = applyAnswer({ book, base: scaledBase, answer, codeToId, approvedIds, quiz, category });
-    const fitted = fitPlan({ book, days: applied.days, targets, category, diet: quiz.diet, disliked });
+    // Code closes the gaps the agent's week still has after fitting (a dropped snack can take the nuts with it).
+    const fitted = fitPlan({ book, days: applied.days, targets, category, diet: quiz.diet, disliked, goTo, gaps });
     const errors = [...applied.errors, ...fitted.validation.errors];
     if (!errors.length) {
       return { ok: true, plan: { days: fitted.days, sourceDays: fitted.sourceDays, validation: fitted.validation, notes: applied.notes } };
@@ -527,9 +533,23 @@ async function rescale(admin: Admin, userId: string) {
 
   const source = current.plan.source_days ?? current.plan.days;
   const { book } = await loadBook(admin, planFoodIds(source));
-  const { data: quiz } = await admin.from('meal_plan_quiz').select('disliked_foods').eq('user_id', userId).maybeSingle();
-  const disliked = new Set<string>((quiz?.disliked_foods as string[] | undefined) ?? []);
-  const fitted = fitPlan({ book, days: source, targets, category, diet: current.diet as Diet, disliked });
+  const { data: quiz, error: quizError } = await admin
+    .from('meal_plan_quiz')
+    .select('disliked_foods, go_to_foods, food_groups')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (quizError) throw quizError;
+  const diet = current.diet as Diet;
+  const fitted = fitPlan({
+    book,
+    days: source,
+    targets,
+    category,
+    diet,
+    disliked: new Set<string>((quiz?.disliked_foods as string[] | undefined) ?? []),
+    goTo: new Set<string>((quiz?.go_to_foods as string[] | undefined) ?? []),
+    gaps: quizGaps(quiz?.food_groups as Record<string, string> | undefined, diet),
+  });
   if (!fitted.ok) return unsupportedTargets(category, targets);
   const { data: updated, error: updateError } = await admin
     .from('user_meal_plans')

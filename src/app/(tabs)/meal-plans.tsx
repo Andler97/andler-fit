@@ -27,6 +27,7 @@ import {
   DIETS,
   fitNotes,
   foodName,
+  gapNotes,
   gapRows,
   mealTotals,
   pickBaseline,
@@ -322,7 +323,7 @@ function PlanView({
   const day = plan.plan.days.find((d) => d.day === index + 1);
   const targets = plan.targets;
   const canLog = date >= minDay;
-  const notes = [...plan.notes, ...fitNotes(plan.plan.days)];
+  const notes = [...plan.notes, ...gapNotes(book, plan.plan.days), ...fitNotes(plan.plan.days)];
   const rarely = gapRows(book, plan.plan.days, gaps);
 
   const log = async (meal: PlanMeal, key: string) => {
