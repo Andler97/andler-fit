@@ -377,6 +377,7 @@ function SessionSheet({
   onClose: () => void;
   onDeleted: () => void;
 }) {
+  const { colors } = useTheme();
   const s = useStyles();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -427,7 +428,7 @@ function SessionSheet({
       </ScrollView>
       {error ? <ErrorNote message={error} /> : null}
       <Pressable onPress={remove} disabled={busy} accessibilityRole="button" style={s.deleteBtn}>
-        {busy ? <ActivityIndicator /> : <Text style={s.deleteText}>Delete workout</Text>}
+        {busy ? <ActivityIndicator color={colors.danger} /> : <Text style={s.deleteText}>Delete workout</Text>}
       </Pressable>
     </Sheet>
   );

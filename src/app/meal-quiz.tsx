@@ -30,7 +30,8 @@ import { radius, space } from '@/lib/theme';
 import { makeStyles, useTheme } from '@/providers/theme';
 
 type Step = 'diet' | 'likes' | 'dislikes' | 'groups' | 'disclaimer';
-type Result = { title: string; message: string; retry: boolean };
+/** `action`: what the result offers besides Close: change the answers, or send the same ones again. */
+type Result = { title: string; message: string; action: 'edit' | 'retry' | null };
 
 const DIET_OPTIONS: { key: Diet; label: string; hint: string }[] = [
   { key: 'omnivore', label: 'Omnivore', hint: 'Meat, fish, eggs and dairy' },
@@ -149,7 +150,9 @@ export default function MealQuiz() {
       }
       next = resultFor(answer, diet);
     } catch (e) {
-      next = { title: "We couldn't make your plan", message: errorMessage(e), retry: true };
+      // The daily limit (429) won't pass on a retry; anything else (network, server) might.
+      const limited = (e as { status?: number }).status === 429;
+      next = { title: "We couldn't make your plan", message: errorMessage(e), action: limited ? null : 'retry' };
     }
     if (!mounted.current) return;
     setMaking(false);
@@ -205,26 +208,30 @@ export default function MealQuiz() {
       <Screen>
         {header}
         <View style={st.center}>
-          <Ionicons name={result.retry ? 'alert-circle-outline' : 'time-outline'} size={44} color={colors.muted} />
+          <Ionicons name={result.action ? 'alert-circle-outline' : 'time-outline'} size={44} color={colors.muted} />
           <Text style={[st.h2, { marginTop: space.md, textAlign: 'center' }]}>{result.title}</Text>
           <Text style={[st.lead, { textAlign: 'center' }]}>{result.message}</Text>
         </View>
         <View style={[st.footer, { paddingBottom: insets.bottom + space.md }]}>
-          {result.retry ? (
+          <View style={{ flex: 1 }}>
+            <Button title="Close" variant={result.action ? 'secondary' : 'primary'} onPress={() => router.back()} />
+          </View>
+          {result.action === 'edit' ? (
             <View style={{ flex: 1 }}>
+              {/* The plan couldn't fit the answers; the message suggests fewer dislikes. */}
               <Button
-                title="Back to the quiz"
-                variant="secondary"
+                title="Edit answers"
                 onPress={() => {
                   setResult(null);
                   setStep('dislikes');
                 }}
               />
             </View>
+          ) : result.action === 'retry' ? (
+            <View style={{ flex: 1 }}>
+              <Button title="Try again" onPress={submit} />
+            </View>
           ) : null}
-          <View style={{ flex: 1 }}>
-            <Button title="Close" onPress={() => router.back()} />
-          </View>
         </View>
       </Screen>
     );
@@ -357,17 +364,17 @@ function resultFor(answer: Exclude<MealPlanAnswer, { status: 'ok' }>, diet: Diet
       return {
         title: 'Coming soon',
         message: `${targetsOutOfReach(categoryLabel(answer.category), answer.kcal ?? 0, answer.protein_g)} ${saved}`,
-        retry: false,
+        action: null,
       };
     }
     return {
       title: 'Coming soon',
       message: `${diet === 'vegetarian' ? 'Vegetarian' : 'These'} ${label} plans are coming soon. ${saved}`,
-      retry: false,
+      action: null,
     };
   }
-  if (answer.status === 'failed') return { title: "We couldn't make your plan", message: answer.error, retry: true };
-  return { title: "We couldn't make your plan", message: 'Please try again.', retry: true };
+  if (answer.status === 'failed') return { title: "We couldn't make your plan", message: answer.error, action: 'edit' };
+  return { title: "We couldn't make your plan", message: 'Please try again.', action: 'retry' };
 }
 
 const useStyles = makeStyles(({ colors }) => ({

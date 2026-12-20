@@ -648,7 +648,8 @@ const useStyles = makeStyles(({ colors, cardShadow }) => ({
   calDayText: { fontSize: 16, color: colors.text, fontVariant: ['tabular-nums'] },
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg },
   btn: { height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
-  btnText: { fontSize: 16, fontWeight: '700' },
+  // Centered when a long title or a large text size wraps it (left-aligned lines looked broken in half-width buttons).
+  btnText: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
   // Light theme: white cards lift off the blush page with a faint pink shadow; dark cards need none.
   card: {
     backgroundColor: colors.card,

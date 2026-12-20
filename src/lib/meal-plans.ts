@@ -184,10 +184,11 @@ async function invokeMealPlan(body: Record<string, unknown>): Promise<MealPlanAn
   const { data, error } = await supabase.functions.invoke<MealPlanAnswer | { error?: string }>('meal-plan', { body });
   if (error) {
     // FunctionsHttpError carries the Response; the function puts its reason in `{ error }` (e.g. the daily limit).
+    // The HTTP status rides along so callers can tell the daily limit (429) from a failure worth retrying.
     const ctx = (error as { context?: unknown }).context;
     if (ctx instanceof Response) {
       const j = await ctx.json().catch(() => null);
-      if (j?.error) throw new Error(String(j.error));
+      if (j?.error) throw Object.assign(new Error(String(j.error)), { status: ctx.status });
     }
     throw new Error(errorMessage(error, 'Could not reach the meal-plan service.'));
   }
